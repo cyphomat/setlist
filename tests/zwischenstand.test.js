@@ -130,9 +130,109 @@ eq('Loeschen faellt nicht um', fehler, null);
 delete globalThis.localStorage;
 eq('ganz ohne Speicher', Z.lade(jetzt).grund, 'leer');
 
+print('\n--- Kurs: Pruefen ---');
+{
+  const kurs = () => ({ phase: 'lauf', woche: 3, tag: 'B', index: 7, schritte: 24, gesamt: 750, kugeln: { 'swing': 12, 'goblet': 16 }, radWahl: null, geschafft: true, bew: {} });
+  const mit = f => { const d = kurs(); f(d); return Z.pruefeKurs(d); };
+  eq('ein gesunder Stand', Z.pruefeKurs(kurs()), true);
+  eq('Phase Ende', mit(d => { d.phase = 'ende'; d.index = 24; d.bew = { swing: 'passend', goblet: 'zaeh' }; }), true);
+  eq('mit Radwahl', mit(d => { d.radWahl = true; }), true);
+  eq('Radwahl falsch', mit(d => { d.radWahl = 'ja'; }), false);
+  eq('kein Objekt', Z.pruefeKurs(null), false);
+  eq('Liste', Z.pruefeKurs([]), false);
+  eq('Phase unbekannt', mit(d => { d.phase = 'pause'; }), false);
+  eq('Woche 0', mit(d => { d.woche = 0; }), false);
+  eq('Woche 13', mit(d => { d.woche = 13; }), false);
+  eq('Woche 12 ist gut', mit(d => { d.woche = 12; }), true);
+  eq('Tag D gibt es nicht (nur A bis C)', mit(d => { d.tag = 'D'; }), false);
+  eq('Tag C ist gut', mit(d => { d.tag = 'C'; }), true);
+  eq('Tag als Zahl: nein', mit(d => { d.tag = 2; }), false);
+  eq('Tag klein geschrieben: nein', mit(d => { d.tag = 'a'; }), false);
+  eq('Tag leer: nein', mit(d => { d.tag = ''; }), false);
+  eq('Tag zwei Buchstaben: nein', mit(d => { d.tag = 'AB'; }), false);
+  eq('keine Schritte', mit(d => { d.schritte = 0; }), false);
+  eq('zu viele Schritte', mit(d => { d.schritte = 501; }), false);
+  eq('Index ueber den Schritten', mit(d => { d.index = 25; }), false);
+  eq('Index gleich Schritte (Ende)', mit(d => { d.index = 24; }), true);
+  eq('Index negativ', mit(d => { d.index = -1; }), false);
+  eq('Zeit negativ', mit(d => { d.gesamt = -1; }), false);
+  eq('Zeit unsinnig lang', mit(d => { d.gesamt = 99999; }), false);
+  eq('Zeit keine ganze Zahl', mit(d => { d.gesamt = 12.5; }), false);
+  eq('Kugel zu schwer', mit(d => { d.kugeln.swing = 999; }), false);
+  eq('Kugel negativ', mit(d => { d.kugeln.swing = -4; }), false);
+  eq('Kugel kein Zahlenwert', mit(d => { d.kugeln.swing = 'viel'; }), false);
+  eq('Kugel-Schluessel leer', mit(d => { d.kugeln[''] = 8; }), false);
+  eq('zu viele Kugeln', mit(d => { for (let i = 0; i < 25; i++) d.kugeln[`k${i}`] = 8; }), false);
+  eq('Bewertung unbekannt', mit(d => { d.bew = { swing: 'super' }; }), false);
+  eq('Bewertung leicht', mit(d => { d.bew = { swing: 'leicht' }; }), true);
+  eq('geschafft fehlt', mit(d => { delete d.geschafft; }), false);
+  eq('geschafft keine Zahl', mit(d => { d.geschafft = 1; }), false);
+}
+
+print('\n--- Kurs: der echte Plan passt zum Pruefer ---');
+{
+  const KU = await import('../js/kurs.js');
+  for (const rad of [false, true]) {
+    const e = KU.naechste([], { rad }), a = KU.ablauf(e, { kugeln: {} });
+    const d = { phase: 'lauf', woche: e.woche, tag: e.tag, index: 0, schritte: a.length, gesamt: 0, kugeln: {}, radWahl: rad, geschafft: true, bew: {} };
+    ok(`Woche 1, Tag A (Rad ${rad}): Pruefer nimmt den echten Stand`, Z.pruefeKurs(d), JSON.stringify([e.woche, e.tag, a.length]));
+  }
+  let alle = true, n = 0;
+  for (let woche = 1; woche <= KU.WOCHEN; woche++) for (let t = 0; t < KU.PRO_WOCHE; t++) {
+    const logs = Array.from({ length: (woche - 1) * KU.PRO_WOCHE + t }, (_, i) => ({ date: `2026-01-${String(1 + (i % 28)).padStart(2, '0')}`, type: 'kurs', kurs: KU.KURS_ID, woche: Math.floor(i / KU.PRO_WOCHE) + 1, tag: String.fromCharCode(65 + (i % KU.PRO_WOCHE)), einheit: i + 1 }));
+    const e = KU.naechste(logs, {}); if (!e) continue;
+    const a = KU.ablauf(e, { kugeln: {} });
+    const d = { phase: 'lauf', woche: e.woche, tag: e.tag, index: a.length, schritte: a.length, gesamt: 3600, kugeln: {}, radWahl: null, geschafft: true, bew: {} };
+    n++; if (!Z.pruefeKurs(d)) alle = false;
+  }
+  ok(`alle ${n} Einheiten des Kurses (12 Wochen x 3 Tage) bestehen den Pruefer`, alle && n >= 30, String(n));
+}
+
+print('\n--- Kurs: Speicher ---');
+{
+  globalThis.localStorage = { getItem: k => (k in speicher ? speicher[k] : null), setItem: (k, v) => { speicher[k] = String(v); }, removeItem: k => { delete speicher[k]; } };
+  for (const k of Object.keys(speicher)) delete speicher[k];
+  const daten = { phase: 'lauf', woche: 1, tag: 'A', index: 3, schritte: 20, gesamt: 300, kugeln: { swing: 12 }, radWahl: false, geschafft: true, bew: {} };
+  eq('Arten: kurs', Z.ARTEN.join(), 'kurs');
+  eq('anfangs leer', Z.ladeArt('kurs', jetzt).grund, 'leer');
+  eq('sichern klappt', Z.sichereArt('kurs', daten, jetzt), true);
+  ok('eigener Schluessel, nicht der des Krafttrainings', 'setlist.einheit.kurs' in speicher && !(Z.SCHLUESSEL in speicher));
+  const r = Z.ladeArt('kurs', jetzt);
+  ok('lesen klappt', r.ok);
+  eq('Roundtrip: Index', r.stand.daten.index, 3);
+  eq('Roundtrip: Kugel', r.stand.daten.kugeln.swing, 12);
+  eq('Roundtrip: Radwahl false bleibt false', r.stand.daten.radWahl, false);
+  eq('das Krafttraining ist unberuehrt', Z.lade(jetzt).grund, 'leer');
+  eq('unbekannte Art: nicht sichern', Z.sichereArt('curls', daten, jetzt), false);
+  eq('unbekannte Art: nichts da', Z.ladeArt('curls', jetzt).grund, 'leer');
+  eq('kaputte Daten: nicht sichern', Z.sichereArt('kurs', { ...daten, woche: 99 }, jetzt), false);
+  eq('18 Stunden: noch gut', Z.ladeArt('kurs', new Date(jetzt.getTime() + 17 * 3600000)).ok, true);
+  eq('zu alt: verworfen', Z.ladeArt('kurs', new Date(jetzt.getTime() + 20 * 3600000)).grund, 'alt');
+  eq('und geloescht', 'setlist.einheit.kurs' in speicher, false);
+  Z.sichereArt('kurs', daten, jetzt);
+  speicher['setlist.einheit.kurs'] = '{kaputt';
+  eq('kaputtes JSON: Form', Z.ladeArt('kurs', jetzt).grund, 'form');
+  eq('und geloescht', 'setlist.einheit.kurs' in speicher, false);
+  speicher['setlist.einheit.kurs'] = JSON.stringify({ v: 1, art: 'kurs', gespeichert: jetzt.toISOString(), daten: { ...daten, index: 999 } });
+  eq('Daten ausser Grenzen: Form', Z.ladeArt('kurs', jetzt).grund, 'form');
+  speicher['setlist.einheit.kurs'] = JSON.stringify({ v: 1, art: 'mosh', gespeichert: jetzt.toISOString(), daten });
+  eq('falsche Art in der Huelle: Form', Z.ladeArt('kurs', jetzt).grund, 'form');
+  speicher['setlist.einheit.kurs'] = JSON.stringify({ v: 2, art: 'kurs', gespeichert: jetzt.toISOString(), daten });
+  eq('falsche Version', Z.ladeArt('kurs', jetzt).grund, 'version');
+  Z.sichereArt('kurs', daten, jetzt);
+  Z.loescheArt('kurs');
+  eq('geloescht', Z.ladeArt('kurs', jetzt).grund, 'leer');
+  globalThis.localStorage = { getItem: () => { throw new Error('gesperrt'); }, setItem: () => { throw new Error('voll'); }, removeItem: () => { throw new Error('gesperrt'); } };
+  eq('kaputter Speicher: Lesen', Z.ladeArt('kurs', jetzt).grund, 'leer');
+  eq('kaputter Speicher: Sichern', Z.sichereArt('kurs', daten, jetzt), false);
+  let fehler = null; try { Z.loescheArt('kurs'); } catch (e) { fehler = e; }
+  eq('kaputter Speicher: Loeschen', fehler, null);
+  delete globalThis.localStorage;
+}
+
 print('\n--- Texte ---');
 {
-  const keys = ['zw.titel', 'zw.stand', 'zw.fortsetzen', 'zw.verwerfen', 'zw.weg', 'zw.passtNicht', 'zw.fortgesetzt'];
+  const keys = ['zw.titel', 'zw.stand', 'zw.fortsetzen', 'zw.verwerfen', 'zw.weg', 'zw.passtNicht', 'zw.fortgesetzt', 'zw.kursStand', 'zw.kursEnde', 'zw.kursFortgesetzt'];
   ok('alle Schluessel deutsch und englisch', keys.every(k => TEXTE.de[k] && TEXTE.en[k]));
   ok('gleiche Platzhalter', keys.every(k => (TEXTE.de[k].match(/\{\w+\}/g) || []).sort().join() === (TEXTE.en[k].match(/\{\w+\}/g) || []).sort().join()));
 }

@@ -962,22 +962,34 @@ function rueckwegZeile(liftId) {
    weg ist er mit "Geschafft" und beim Verwerfen. */
 function aktiveWu() { return [...document.querySelectorAll('#warmup .kv.check input')].map((c, i) => (c.checked ? i : -1)).filter(i => i >= 0); }
 function sichereEinheit() { if (session && Array.isArray(session.lifts)) ZW.sichere(ZW.stand(session, { wu: aktiveWu() })); }
-document.addEventListener('visibilitychange', () => { if (document.hidden) sichereEinheit(); });
-window.addEventListener('pagehide', sichereEinheit);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { sichereEinheit(); sichereKurs(); } });
+window.addEventListener('pagehide', () => { sichereEinheit(); sichereKurs(); });
 
-/** Die Karte "Unfertige Einheit" oben auf Heute, solange ein gesicherter Stand da ist. */
+/** Die Karten "Unfertige Einheit" oben auf Heute, solange ein gesicherter Stand da ist (Krafttraining, Kurs). */
 function renderFortsetzen() {
   const box = $('fortsetzen');
   if (!box) return;
-  const r = session ? { ok: false } : ZW.lade(new Date());
-  if (!r.ok) { box.innerHTML = ''; return; }
-  const f = ZW.fortschritt(r.stand), zeit = new Date(r.stand.started).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
-  box.innerHTML = `<div class="card fortsetzen"><div class="kicker">${escHtml(t('zw.titel'))}</div>
-    <p>${escHtml(t('zw.stand', { workout: r.stand.workout, fertig: f.fertig, gesamt: f.gesamt, zeit }))}</p>
-    <div class="actions"><button type="button" class="btn small" id="zw-weiter">${escHtml(t('zw.fortsetzen'))}</button>
-      <button type="button" class="btn ghost small" id="zw-weg">${escHtml(t('zw.verwerfen'))}</button></div></div>`;
-  $('zw-weiter').onclick = () => setzeEinheitFort(r.stand);
-  $('zw-weg').onclick = () => { if (confirm(t('zw.weg'))) { ZW.loesche(); renderFortsetzen(); } };
+  const karten = [];
+  const kraft = session ? { ok: false } : ZW.lade(new Date());
+  if (kraft.ok) {
+    const f = ZW.fortschritt(kraft.stand), zeit = new Date(kraft.stand.started).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+    karten.push({ id: 'kraft', text: t('zw.stand', { workout: kraft.stand.workout, fertig: f.fertig, gesamt: f.gesamt, zeit }),
+      weiter: () => setzeEinheitFort(kraft.stand), weg: () => ZW.loesche() });
+  }
+  const kurs = $('view-kurs') && !$('view-kurs').hidden ? { ok: false } : ZW.ladeArt('kurs', new Date());
+  if (kurs.ok) {
+    const d = kurs.stand.daten;
+    karten.push({ id: 'kurs', text: d.phase === 'ende' ? t('zw.kursEnde', { woche: d.woche, tag: d.tag }) : t('zw.kursStand', { woche: d.woche, tag: d.tag, schritt: Math.min(d.index + 1, d.schritte), gesamt: d.schritte }),
+      weiter: () => setzeKursFort(kurs.stand.daten), weg: () => ZW.loescheArt('kurs') });
+  }
+  box.innerHTML = karten.map(k => `<div class="card fortsetzen" data-zw="${k.id}"><div class="kicker">${escHtml(t('zw.titel'))}</div>
+    <p>${escHtml(k.text)}</p>
+    <div class="actions"><button type="button" class="btn small" data-zw-weiter="${k.id}">${escHtml(t('zw.fortsetzen'))}</button>
+      <button type="button" class="btn ghost small" data-zw-weg="${k.id}">${escHtml(t('zw.verwerfen'))}</button></div></div>`).join('');
+  for (const k of karten) {
+    box.querySelector(`[data-zw-weiter="${k.id}"]`).onclick = k.weiter;
+    box.querySelector(`[data-zw-weg="${k.id}"]`).onclick = () => { if (confirm(t('zw.weg'))) { k.weg(); renderFortsetzen(); } };
+  }
 }
 
 /** Eine gesicherte Einheit wieder aufnehmen: neu planen, dann die gesicherten Eingaben darauflegen. */
@@ -997,6 +1009,42 @@ function setzeEinheitFort(s) {
   sichereEinheit();
   const f = ZW.fortschritt(s);
   banner(t('zw.fortgesetzt', { fertig: f.fertig, gesamt: f.gesamt }), 'ok', 3000);
+}
+
+/** Der Kurs wird nach Schritt gesichert (zwischenstand.js, Art 'kurs'): in der Einheit und auf dem Bewertungsbildschirm. */
+function sichereKurs() {
+  if (!kuEinheit) return;
+  const lauf = !$('ku-lauf').hidden, ende = !$('ku-ende').hidden;
+  if (!lauf && !ende) return;
+  ZW.sichereArt('kurs', { phase: ende ? 'ende' : 'lauf', woche: kuEinheit.woche, tag: kuEinheit.tag, index: kuIndex, schritte: kuAblauf.length,
+    gesamt: kuGesamt, kugeln: kuKugeln, radWahl: kuRadWahl, geschafft: kuGeschafft, bew: kuBew });
+}
+
+/** Einen gesicherten Kurs wieder aufnehmen: Einheit neu bestimmen, Kugeln und Zeit zurueck, am Schritt weiter (er beginnt von vorn). */
+function setzeKursFort(d) {
+  kuStopp();
+  kuRadWahl = d.radWahl;
+  kuPlanNeu();
+  const gleich = kuEinheit && kuEinheit.woche === d.woche && kuEinheit.tag === d.tag;
+  if (gleich) kuAblauf = KU.ablauf(kuEinheit, { kugeln: d.kugeln });
+  if (!gleich || !kuAblauf.length) { kuEinheit = null; ZW.loescheArt('kurs'); renderFortsetzen(); banner(t('zw.passtNicht'), 'err', 6000); return; }
+  kuKugeln = { ...d.kugeln };
+  kuGesamt = d.gesamt;
+  kuGeschafft = d.geschafft;
+  kuPausiert = false;
+  renderKurs();
+  show('kurs');
+  if (d.phase === 'ende') {
+    kuIndex = kuAblauf.length;
+    kuEnde(d.bew);
+  } else {
+    kuIndex = Math.min(d.index, kuAblauf.length - 1);
+    $('ku-plan').hidden = true;
+    $('ku-lauf').hidden = false;
+    $('ku-ende').hidden = true;
+    kuZeigeSchritt();
+  }
+  banner(t('zw.kursFortgesetzt'), 'ok', 3000);
 }
 
 function startSession() {
@@ -2895,6 +2943,7 @@ function kuZeigeSchritt() {
   $('ku-gesamt').textContent = t('ku.gesamt', { zeit: kuZeit(kuGesamt) });
   kuSignal(a);
   kuTicke();
+  sichereKurs();
 }
 
 /** Eine Uhr fuer alles: Gesamtzeit, Stoppuhr bei Saetzen, Countdown bei Takt, Pause und Tragen. */
@@ -2917,7 +2966,7 @@ function kuTicke() {
   }, 1000);
 }
 
-function kuEnde() {
+function kuEnde(bewVorbelegt = null) {
   kuStopp();
   kuSignal({ art: 'ende' });
   $('ku-lauf').hidden = true;
@@ -2926,7 +2975,7 @@ function kuEnde() {
   kuGeschafftZeigen();
   // Jede Kugel einzeln bewerten, vorbelegt mit "passend": ein Tipp zum Speichern reicht.
   kuBew = {};
-  for (const b of KU.kugelBausteine(kuEinheit)) kuBew[b.schluessel] = 'passend';
+  for (const b of KU.kugelBausteine(kuEinheit)) kuBew[b.schluessel] = (bewVorbelegt && KU.bewertungOk(bewVorbelegt[b.schluessel])) ? bewVorbelegt[b.schluessel] : 'passend';
   renderKuBewertung();
   $('ku-ende-watch').hidden = !kuWatch();
   $('ku-ende-watch').textContent = kuWatch() ? t('ku.watch.ende') : '';
@@ -2945,6 +2994,7 @@ function renderKuBewertung() {
     knopf.onclick = () => {
       kuBew[zeile.dataset.k] = knopf.dataset.b;
       zeile.querySelectorAll('[data-b]').forEach(x => x.classList.toggle('an', x === knopf));
+      sichereKurs();
     };
   }));
 }
@@ -3023,6 +3073,7 @@ async function kuSpeichern() {
     if (!kuWatch() && icuAktiv()) ICU.queuePush(log);
   } catch { S.queue(log); banner(t('msg.keinNetz'), '', 6000); }
   kuEinheit = null;
+  ZW.loescheArt('kurs');
   zeigeNeueAufnaeher(log, vorherHist);
 }
 
@@ -3048,13 +3099,14 @@ $('ku-pause').onclick = () => {
 $('ku-abbruch').onclick = () => {
   if (!confirm(t('ku.abbrechenFrage'))) return;
   kuStopp();
+  ZW.loescheArt('kurs');
   $('ku-lauf').hidden = true;
   $('ku-plan').hidden = false;
 };
 $('ku-speichern').onclick = kuSpeichern;
 $('kurs-karte').onclick = starteKurs;
 $('ku-geschafft').querySelectorAll('[data-ges]').forEach(b => {
-  b.onclick = () => { kuGeschafft = b.dataset.ges === '1'; kuGeschafftZeigen(); };
+  b.onclick = () => { kuGeschafft = b.dataset.ges === '1'; kuGeschafftZeigen(); sichereKurs(); };
 });
 
 /* ========================= Kettlebell Mosh Pit =========================
