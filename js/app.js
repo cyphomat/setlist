@@ -6639,7 +6639,7 @@ function renderTalenteMerch(logs) {
   if (!box) return;
   const ts = talentStand(logs), sp = sprache();
   const titel = ts.w.titel.map(n => DR.lokal(n, sp));
-  const meister = TA.meisterschaft(ts.haben).filter(m => m.fertig).map(m => DR.lokal(m.titel, sp));
+  const meister = TA.meister(ts.haben).filter(m => m.fertig).map(m => DR.lokal(m.titel, sp));
   box.innerHTML = `<div class="card talente">
     <div class="tal-zeile"><span class="tal-punkte"><b>${ts.frei}</b> ${escHtml(t('tal.frei'))}</span>
       <span class="fine">${escHtml(t('tal.verdient', { n: ts.pk.gesamt }))}</span></div>
@@ -6666,10 +6666,14 @@ function renderTalente() {
   const titel = ts.w.titel.map(n => DR.lokal(n, sp));
   const knotenHtml = k => {
     const h = haben.get(k.id), sperre = TA.sperre(k.id, ts.haben, ts.liste, ts.frei);
+    const braucht = [].concat(k.braucht || []).map(id => alle.get(id)).filter(Boolean).map(x => DR.lokal(x.name, sp)).join(` ${t('tal.oder')} `);
     const status = h ? t('tal.da', { datum: datumLang(h.datum) })
-      : sperre === 'braucht' ? t('tal.braucht', { name: DR.lokal(alle.get(k.braucht).name, sp) })
+      : sperre === 'weg' ? t('tal.weg')
+      : sperre === 'braucht' ? t('tal.braucht', { name: braucht })
       : sperre === 'punkte' ? t('tal.zuWenig') : '';
-    return `<div class="tal-knoten${h ? ' da' : sperre === 'braucht' ? ' zu' : ''}">
+    const marke = k.meister ? t('tal.meisterLbl') : k.wahl ? t('tal.wahlLbl') : '';
+    return `<div class="tal-knoten${h ? ' da' : sperre === 'braucht' || sperre === 'weg' ? ' zu' : ''}">
+      ${marke ? `<span class="fine">${escHtml(marke)}</span>` : ''}
       <b>${escHtml(DR.lokal(k.name, sp))}</b>
       <p>${escHtml(DR.lokal(k.text, sp))}</p>
       <span class="fine">${escHtml([h ? '' : t('tal.kosten', { n: k.kosten || 1 }), status].filter(Boolean).join(' · '))}</span>

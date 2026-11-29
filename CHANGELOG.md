@@ -10,6 +10,22 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.1
+
+### Neu
+- **Talentbaum mit Weggabelung, Meister und Synergien** (Vorbild: Backstage). Jeder der vier Basis-Äste führt von seinen Talenten in eine **Weggabelung**
+  (zwei Talente für je 4 Punkte, nur eines von beiden) und endet in einem **Meister** (5 Punkte, gibt den Titel: Eisenmeister, Kugelmeister, Gelenkmeister,
+  Disziplinmeister). Die Wahl bleibt, wie alles im Talentbaum. Gabel und Meister hängen am letzten Basis-Talent; was später mit einem Drop dazukommt,
+  schiebt sich davor und ist freiwillig, so geht nichts verloren, was schon gekauft ist.
+- **Vier Synergien**, kostenlos und von selbst: zwei Talente aus verschiedenen Ästen schalten gemeinsam eine kleine Quest-Erleichterung oder einen Titel frei
+  (Schwerer Schwung, Geschmeidige Folge, Eiserner Wille, Rundumschlag).
+- **Deckel:** Alle Erleichterungen zusammen senken ein Tonnen-Ziel höchstens auf 70 %, ein Lift-Ziel um höchstens 7,5 kg und verzeihen höchstens drei Lücken.
+
+### Geändert
+- Der Rückenpatch „Meister“ verlangt jetzt die Meister aller vier Äste (statt aller Basis-Talente). Die Titel-Zeile „Gemeistert: …“ zeigt die neuen Meister-Titel.
+
+---
+
 ## 2026-11-28.5
 
 ### Geändert
