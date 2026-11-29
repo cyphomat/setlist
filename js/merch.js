@@ -721,9 +721,9 @@ export function kugelRang(logs = []) {
  * nachher liegt er am Boden. `fahrten` getrennt, weil sie zum jeweiligen
  * Stand der Logs gehoeren. Pausenmonate haben keinen Gegner.
  */
-export function neueBosse(vorher = [], nachher = [], config = {}, monat, { fahrtenVorher = [], fahrtenNachher = [], heute = new Date() } = {}) {
-  const tVor = monatsTour(vorher, config, monat, { fahrten: fahrtenVorher, heute });
-  const tNach = monatsTour(nachher, config, monat, { fahrten: fahrtenNachher, heute });
+export function neueBosse(vorher = [], nachher = [], config = {}, monat, { fahrtenVorher = [], fahrtenNachher = [] } = {}) {
+  const tVor = monatsTour(vorher, config, monat, { fahrten: fahrtenVorher });
+  const tNach = monatsTour(nachher, config, monat, { fahrten: fahrtenNachher });
   const kVor = kursBoss(vorher), kNach = kursBoss(nachher);
   return {
     tour: !!(tNach && !tNach.pause && tNach.komplett && !(tVor && tVor.komplett)),
@@ -985,16 +985,6 @@ const einmal = daten => [...new Set(daten)].sort();
  * sind oder der Monat vor der ersten Einheit liegt.
  * Jedes Ziel: { id, ist, soll, ok, am } — `am` ist der Tag, an dem es erfuellt war.
  */
-/**
- * Debug (js/debug.js, Backstage → App): fuer einen Monat das Soll der Tour senken, damit EINE saubere
- * Krafteinheit HEUTE den Endgegner faellt. Das Soll haengt am Stand von vor heute: Kraft und sauber
- * brauchen hoechstens eine mehr als bis gestern, das Nebenziel (Rad oder Jam) ist auf den Stand von
- * gestern erlassen. Es rutscht also nicht mit der Einheit von heute mit, und jeden Tag beginnt es neu.
- * Nur im Speicher, nie in den Daten; ohne Aufruf aus.
- */
-let tourDebugMonat = null;
-export const setzeTourDebug = monat => { tourDebugMonat = /^\d{4}-\d{2}$/.test(String(monat || '')) ? monat : null; };
-
 export function monatsTour(logs = [], config = {}, monat, { fahrten = [], heute = new Date() } = {}) {
   if (!kraftGeplant(config) || !/^\d{4}-\d{2}$/.test(String(monat))) return null;
   const erster = ersterGig(logs);
@@ -1007,14 +997,7 @@ export function monatsTour(logs = [], config = {}, monat, { fahrten = [], heute 
   const zaehlt = tage.filter(d => d >= start && !fenster.some(f => f.von <= d && f.bis >= d));
   const soll = art => { const s = slotTage(config, art); return zaehlt.filter(d => s.has(wochentag(d))).length; };
   const imMonat = d => d && d.slice(0, 7) === monat;
-  const debug = tourDebugMonat === monat;
-  const ziel = (id, daten, n) => {
-    if (debug) {
-      const vorHeute = daten.filter(d => d < ymd(heute)).length;
-      n = (id === 'kraft' || id === 'sauber') ? Math.min(n, vorHeute + 1) : Math.min(n, vorHeute);
-    }
-    return { id, ist: daten.length, soll: n, ok: daten.length >= n, am: daten.length >= n ? daten[n - 1] || null : null };
-  };
+  const ziel = (id, daten, n) => ({ id, ist: daten.length, soll: n, ok: daten.length >= n, am: daten.length >= n ? daten[n - 1] || null : null });
 
   const sollKraft = soll('strength');
   // Der Kurs ersetzt 5x5, wenn der Ort es nicht hergibt: er zaehlt als Kraft-Einheit.
@@ -1038,7 +1021,7 @@ export function monatsTour(logs = [], config = {}, monat, { fahrten = [], heute 
   const pause = sollKraft === 0;
   const komplett = !pause && ziele.every(z => z.ok);
   return {
-    monat, ziele, pause, komplett, debug,
+    monat, ziele, pause, komplett,
     besiegtAm: komplett ? ziele.map(z => z.am).filter(Boolean).sort().pop() || null : null,
     laufend: monat === ymd(heute).slice(0, 7)
   };
