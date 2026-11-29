@@ -20,6 +20,9 @@ export const MAX_ZEILEN = 3;      // so viele Auslieferungen zeigt die Karte hoe
 export const MAX_LAENGE = 120;    // Zeichen je Zeile
 
 export const NEU = [
+  { v: '2026-11-29.26',
+    de: ['Advent: ◆-Türchen zeigen den Talentpunkt, bei Türchen 9 zählt auch Mosh Pit.'],
+    en: ['Advent: ◆ doors show the talent point, and Mosh Pit now counts for door 9.'] },
   { v: '2026-11-22.4',
     de: ['Talente kosten jetzt so viele Punkte, wie ihre Stufe im Ast ist: 1, 2, 3 …'],
     en: ['Talents now cost as many points as their tier in the branch: 1, 2, 3 …'] },

@@ -23,7 +23,7 @@ const zwei = n => String(n).padStart(2, '0');
 
 /**
  * Die Missionen, in Tuerchen-Reihenfolge. `art` sagt, was der Log zeigen muss:
- *   typ         k Tage mit einer Einheit dieser Art (`typ`)
+ *   typ         k Tage mit einer Einheit dieser Art (`typ`, auch eine Liste)
  *   mobility    k Tage mit Mobility
  *   training    k Trainingstage, egal welche
  *   verschieden k verschiedene Arten von Einheiten
@@ -42,7 +42,7 @@ export const MISSIONEN = [
   { n: 6,  art: 'sauber', k: 1 },
   { n: 7,  art: 'typ', typ: 'wod', k: 1 },
   { n: 8,  art: 'folge', k: 2 },
-  { n: 9,  art: 'typ', typ: 'kurs', k: 1 },
+  { n: 9,  art: 'typ', typ: ['kurs', 'moshpit'], k: 1 },   // Mosh Pit: der Kurs laesst sich nicht wiederholen
   { n: 10, art: 'wochenende', k: 1 },
   { n: 11, art: 'verschieden', k: 3 },
   { n: 12, art: 'mobility', k: 2 },
@@ -94,7 +94,7 @@ export function erledigtAm(logs = [], jahr, n) {
   if (!m) return null;
   const fl = fenster(logs, jahr, n);
   switch (m.art) {
-    case 'typ': return ab(fl.filter(l => typ(l) === m.typ).map(l => l.date), m.k);
+    case 'typ': return ab(fl.filter(l => [].concat(m.typ).includes(typ(l))).map(l => l.date), m.k);
     case 'mobility': return ab(fl.filter(l => l.type === 'mobility' || (typ(l) === 'strength' && l.mobility)).map(l => l.date), m.k);
     case 'training': return ab(fl.filter(istTraining).map(l => l.date), m.k);
     case 'wochenende': return ab(fl.filter(istTraining).map(l => l.date).filter(d => [0, 6].includes(wochentag(d))), m.k);

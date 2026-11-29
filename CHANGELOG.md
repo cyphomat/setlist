@@ -10,6 +10,17 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.26
+
+### Geändert
+- **Der Adventskalender nennt die Talentpunkte.** Kartentext, ◆-Hinweis und die Ansage nach der Einheit sagen jetzt, dass ein Fundstück-Türchen neben dem Plektrum einen Talentpunkt bringt und der ganze Kalender 3. An der Rechnung ändert sich nichts.
+
+### Behoben
+- **Türchen 9 konnte unlösbar werden.** Es zählte nur der Kettlebell-Kurs, und der lässt sich nach der letzten Einheit nicht wiederholen. Jetzt zählt auch Mosh Pit, und der Text sagt, welcher Kurs gemeint ist.
+- **Die Ansage nach der Krafteinheit sah die Einheit selbst nicht.** Sie wurde vor dem Speichern gerechnet, ein gerade verdientes Plektrum, ein Glückspunkt oder ein erledigtes Türchen blieb deshalb unerwähnt. Jetzt zählt die beendete Einheit mit.
+
+---
+
 ## 2026-11-29.25
 
 ### Neu
