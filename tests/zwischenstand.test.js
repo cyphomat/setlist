@@ -1,0 +1,140 @@
+// Ausfuehren: jsc --module-file=tests/zwischenstand.test.js
+import * as Z from '../js/zwischenstand.js';
+import { TEXTE } from '../js/i18n.js';
+
+let pass = 0, fail = 0;
+const ok = (n, c, x = '') => c ? (pass++, print(`  ok   ${n}`)) : (fail++, print(`  FAIL ${n} ${x}`));
+const eq = (n, a, b) => ok(n, a === b, `(${a} != ${b})`);
+
+const speicher = {};
+globalThis.localStorage = {
+  getItem: k => (k in speicher ? speicher[k] : null),
+  setItem: (k, v) => { speicher[k] = String(v); },
+  removeItem: k => { delete speicher[k]; }
+};
+const jetzt = new Date('2026-11-29T10:30:00Z');
+const einheit = () => {
+  const squat = { lift: 'squat', name: 'Back Squat', sets: 5, reps: 5, weight: 72.5, planWeight: 70, done: [] };
+  squat.done[0] = 5; squat.done[1] = 5; squat.done[3] = 4;   // Luecke bei Satz 3
+  const bench = { lift: 'bench', name: 'Bench', sets: 5, reps: 5, weight: 40, planWeight: 40, done: [] };
+  return { date: '2026-11-29', started: '2026-11-29T10:12:00Z', workout: 'B', angesagt: 'SOLIDE', lifts: [squat, bench], zugabe: true, mobility: 'couch', hilfs: [{ id: 'klimmzug', reps: [8, 7] }] };
+};
+
+print('\n--- Stand bauen ---');
+const s = Z.stand(einheit(), { wu: [2, 0, 2], jetzt });
+eq('Version', s.v, Z.VERSION);
+eq('Zeitpunkt', s.gespeichert, jetzt.toISOString());
+eq('Luecken werden zu null', JSON.stringify(s.lifts[0].done), '[5,5,null,4,null]');
+eq('Laenge je Uebung = Saetze', s.lifts[0].done.length, 5);
+eq('nur Eingaben, kein Plan', Object.keys(s.lifts[0]).sort().join(), 'done,lift,sets,weight');
+eq('Gewicht steht drin', s.lifts[0].weight, 72.5);
+eq('Haken sortiert und einmalig', s.wu.join(), '0,2');
+eq('Zugabe', s.zugabe, true);
+eq('Mobility', s.mobility, 'couch');
+eq('Aftershow kopiert', s.hilfs[0].reps.join(), '8,7');
+ok('Aftershow ist eine Kopie', (() => { const e = einheit(); const x = Z.stand(e); e.hilfs[0].reps.push(9); return x.hilfs[0].reps.length === 2; })());
+eq('ohne Einheit nichts', Z.stand(null), null);
+eq('ohne Uebungen nichts', Z.stand({}), null);
+ok('JSON-sicher', JSON.parse(JSON.stringify(s)).lifts[0].done[2] === null);
+
+print('\n--- Pruefen ---');
+const roundtrip = Z.pruefe(JSON.parse(JSON.stringify(s)), jetzt);
+ok('ein gesunder Stand besteht', roundtrip.ok);
+eq('Fortschritt: 3 von 10', (() => { const f = Z.fortschritt(roundtrip.stand); return `${f.fertig}/${f.gesamt}`; })(), '3/10');
+const mit = f => { const x = JSON.parse(JSON.stringify(s)); f(x); return Z.pruefe(x, jetzt); };
+eq('kein Objekt', Z.pruefe(null, jetzt).grund, 'form');
+eq('Liste statt Objekt', Z.pruefe([], jetzt).grund, 'form');
+eq('falsche Version', mit(x => { x.v = 2; }).grund, 'version');
+eq('18 Stunden alt: noch gut', Z.pruefe(JSON.parse(JSON.stringify(s)), new Date(jetzt.getTime() + 17.9 * 3600000)).ok, true);
+eq('ueber 18 Stunden: zu alt', Z.pruefe(JSON.parse(JSON.stringify(s)), new Date(jetzt.getTime() + 19 * 3600000)).grund, 'alt');
+eq('aus der Zukunft: verworfen', Z.pruefe(JSON.parse(JSON.stringify(s)), new Date(jetzt.getTime() - 5 * 3600000)).grund, 'alt');
+eq('kaputtes Datum', mit(x => { x.date = 'gestern'; }).grund, 'form');
+eq('kaputter Start', mit(x => { x.started = 'nie'; }).grund, 'form');
+eq('Workout fehlt', mit(x => { x.workout = ''; }).grund, 'form');
+eq('keine Uebungen', mit(x => { x.lifts = []; }).grund, 'form');
+eq('zu viele Uebungen', mit(x => { x.lifts = Array.from({ length: 11 }, () => x.lifts[0]); }).grund, 'form');
+eq('Gewicht negativ', mit(x => { x.lifts[0].weight = -5; }).grund, 'form');
+eq('Gewicht unsinnig gross', mit(x => { x.lifts[0].weight = 5000; }).grund, 'form');
+eq('Gewicht keine Zahl', mit(x => { x.lifts[0].weight = '72'; }).grund, 'form');
+eq('Gewicht NaN', mit(x => { x.lifts[0].weight = NaN; }).grund, 'form');
+eq('Wiederholungen unsinnig', mit(x => { x.lifts[0].done[0] = 500; }).grund, 'form');
+eq('Wiederholungen keine ganze Zahl', mit(x => { x.lifts[0].done[0] = 4.5; }).grund, 'form');
+eq('Wiederholungen negativ', mit(x => { x.lifts[0].done[0] = -1; }).grund, 'form');
+eq('Satzliste zu kurz', mit(x => { x.lifts[0].done.pop(); }).grund, 'form');
+eq('Satzzahl unsinnig', mit(x => { x.lifts[0].sets = 0; }).grund, 'form');
+eq('Aftershow kaputt', mit(x => { x.hilfs = [{ id: 'x', reps: 'viel' }]; }).grund, 'form');
+eq('Aftershow keine Liste', mit(x => { x.hilfs = 'ja'; }).grund, 'form');
+eq('Haken kaputt', mit(x => { x.wu = ['a']; }).grund, 'form');
+eq('Mobility kaputt', mit(x => { x.mobility = 5; }).grund, 'form');
+eq('ohne Mobility ist gut', mit(x => { x.mobility = null; }).ok, true);
+eq('ohne Ansage ist gut', mit(x => { delete x.angesagt; }).ok, true);
+eq('zugabe wird zu Wahrheitswert', mit(x => { x.zugabe = 'ja'; }).stand.zugabe, true);
+
+print('\n--- Passt der Plan? ---');
+const plan = [{ lift: 'squat', sets: 5 }, { lift: 'bench', sets: 5 }];
+eq('gleiche Uebungen: passt', Z.passtZu(s, plan), true);
+eq('andere Reihenfolge: passt nicht', Z.passtZu(s, [plan[1], plan[0]]), false);
+eq('andere Uebung: passt nicht', Z.passtZu(s, [plan[0], { lift: 'row', sets: 5 }]), false);
+eq('andere Satzzahl: passt nicht', Z.passtZu(s, [plan[0], { lift: 'bench', sets: 3 }]), false);
+eq('weniger Uebungen: passt nicht', Z.passtZu(s, [plan[0]]), false);
+eq('leerer Plan: passt nicht', Z.passtZu(s, []), false);
+
+print('\n--- Uebernehmen ---');
+{
+  const frisch = () => ({ date: '2026-11-29', started: '2026-11-29T11:00:00Z', workout: 'B', angesagt: 'HART',
+    lifts: [{ lift: 'squat', sets: 5, reps: 5, weight: 70, planWeight: 70, done: [] }, { lift: 'bench', sets: 5, reps: 5, weight: 40, planWeight: 40, done: [] }], hilfs: [], zugabe: false, mobility: null });
+  const g = Z.uebernehme(Z.pruefe(JSON.parse(JSON.stringify(s)), jetzt).stand, frisch());
+  eq('Start bleibt der urspruengliche', g.started, '2026-11-29T10:12:00Z');
+  eq('Gewicht uebernommen', g.lifts[0].weight, 72.5);
+  eq('der Plan-Wert bleibt stehen', g.lifts[0].planWeight, 70);
+  eq('Satz 1', g.lifts[0].done[0], 5);
+  eq('Satz 3 bleibt offen', g.lifts[0].done[2], undefined);
+  eq('Satz 4', g.lifts[0].done[3], 4);
+  eq('so viele Eintraege wie gespielt', Object.keys(g.lifts[0].done).length, 3);
+  eq('zweite Uebung noch leer', Object.keys(g.lifts[1].done).length, 0);
+  eq('Zugabe', g.zugabe, true);
+  eq('Mobility', g.mobility, 'couch');
+  eq('Aftershow', g.hilfs[0].reps.join(), '8,7');
+  eq('Ansage bleibt die gesicherte', g.angesagt, 'SOLIDE');
+}
+
+print('\n--- Speicher ---');
+{
+  for (const k of Object.keys(speicher)) delete speicher[k];
+  eq('anfangs leer', Z.lade(jetzt).grund, 'leer');
+  eq('sichern klappt', Z.sichere(s), true);
+  ok('es steht unter dem Schluessel', Z.SCHLUESSEL in speicher);
+  const r = Z.lade(jetzt);
+  ok('lesen klappt', r.ok);
+  eq('Roundtrip: Gewicht', r.stand.lifts[0].weight, 72.5);
+  eq('Roundtrip: Luecke bleibt', r.stand.lifts[0].done[2], null);
+  Z.loesche();
+  eq('geloescht: leer', Z.lade(jetzt).grund, 'leer');
+  speicher[Z.SCHLUESSEL] = '{kaputt';
+  eq('kaputtes JSON: Form', Z.lade(jetzt).grund, 'form');
+  eq('und wird geloescht', Z.SCHLUESSEL in speicher, false);
+  Z.sichere(s);
+  eq('zu alt: verworfen', Z.lade(new Date(jetzt.getTime() + 24 * 3600000)).grund, 'alt');
+  eq('und geloescht', Z.SCHLUESSEL in speicher, false);
+  const gross = JSON.parse(JSON.stringify(s)); gross.hilfs = Array.from({ length: 20 }, (_, i) => ({ id: 'x'.repeat(40) + i, reps: [1] }));
+  eq('zu gross: nicht gesichert', Z.sichere({ ...gross, junk: 'x'.repeat(Z.MAX_ZEICHEN) }), false);
+  eq('ohne Stand nichts', Z.sichere(null), false);
+}
+
+print('\n--- Kaputter Speicher ---');
+globalThis.localStorage = { getItem: () => { throw new Error('gesperrt'); }, setItem: () => { throw new Error('voll'); }, removeItem: () => { throw new Error('gesperrt'); } };
+eq('Lesen faellt nicht um', Z.lade(jetzt).grund, 'leer');
+eq('Sichern faellt nicht um', Z.sichere(s), false);
+let fehler = null; try { Z.loesche(); } catch (e) { fehler = e; }
+eq('Loeschen faellt nicht um', fehler, null);
+delete globalThis.localStorage;
+eq('ganz ohne Speicher', Z.lade(jetzt).grund, 'leer');
+
+print('\n--- Texte ---');
+{
+  const keys = ['zw.titel', 'zw.stand', 'zw.fortsetzen', 'zw.verwerfen', 'zw.weg', 'zw.passtNicht', 'zw.fortgesetzt'];
+  ok('alle Schluessel deutsch und englisch', keys.every(k => TEXTE.de[k] && TEXTE.en[k]));
+  ok('gleiche Platzhalter', keys.every(k => (TEXTE.de[k].match(/\{\w+\}/g) || []).sort().join() === (TEXTE.en[k].match(/\{\w+\}/g) || []).sort().join()));
+}
+
+print(`\n========== Gesamt: ${pass} bestanden, ${fail} fehlgeschlagen ==========\n`);

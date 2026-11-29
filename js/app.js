@@ -45,6 +45,7 @@ import * as TV from './talentansicht.js';
 import * as SEL from './seltenheit.js';
 import * as VI from './vitrine.js';
 import * as AK from './akku.js';
+import * as ZW from './zwischenstand.js';
 import * as SI from './sicherung.js';
 
 // Eingebettet in eine fremde Seite (siehe boot.js) startet die App gar nicht
@@ -363,6 +364,7 @@ function renderConnections() {
 
 function renderHome() {
   renderOrtKnopf();
+  renderFortsetzen();
   const d = C.directive(state, config, new Date(), letzterLog, stimme, erholung, radFuerMerch());
 
   const gewaehlt = workoutOverride || state.next;
@@ -955,6 +957,48 @@ function rueckwegZeile(liftId) {
     ziel: P.fmtWeight(l.rueckweg) }))}</p>`;
 }
 
+/* ---------- Zwischenstand (zwischenstand.js): ein Absturz soll die Einheit nicht kosten ----------
+   Gesichert wird nur auf diesem Geraet, nach jedem Satz, Gewicht und Haken und beim Verbergen der Seite;
+   weg ist er mit "Geschafft" und beim Verwerfen. */
+function aktiveWu() { return [...document.querySelectorAll('#warmup .kv.check input')].map((c, i) => (c.checked ? i : -1)).filter(i => i >= 0); }
+function sichereEinheit() { if (session && Array.isArray(session.lifts)) ZW.sichere(ZW.stand(session, { wu: aktiveWu() })); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) sichereEinheit(); });
+window.addEventListener('pagehide', sichereEinheit);
+
+/** Die Karte "Unfertige Einheit" oben auf Heute, solange ein gesicherter Stand da ist. */
+function renderFortsetzen() {
+  const box = $('fortsetzen');
+  if (!box) return;
+  const r = session ? { ok: false } : ZW.lade(new Date());
+  if (!r.ok) { box.innerHTML = ''; return; }
+  const f = ZW.fortschritt(r.stand), zeit = new Date(r.stand.started).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+  box.innerHTML = `<div class="card fortsetzen"><div class="kicker">${escHtml(t('zw.titel'))}</div>
+    <p>${escHtml(t('zw.stand', { workout: r.stand.workout, fertig: f.fertig, gesamt: f.gesamt, zeit }))}</p>
+    <div class="actions"><button type="button" class="btn small" id="zw-weiter">${escHtml(t('zw.fortsetzen'))}</button>
+      <button type="button" class="btn ghost small" id="zw-weg">${escHtml(t('zw.verwerfen'))}</button></div></div>`;
+  $('zw-weiter').onclick = () => setzeEinheitFort(r.stand);
+  $('zw-weg').onclick = () => { if (confirm(t('zw.weg'))) { ZW.loesche(); renderFortsetzen(); } };
+}
+
+/** Eine gesicherte Einheit wieder aufnehmen: neu planen, dann die gesicherten Eingaben darauflegen. */
+function setzeEinheitFort(s) {
+  const plan = P.planWorkout(state, config, s.workout);
+  if (!ZW.passtZu(s, plan.lifts)) { ZW.loesche(); renderFortsetzen(); banner(t('zw.passtNicht'), 'err', 6000); return; }
+  workoutOverride = s.workout;
+  startSession();
+  ZW.uebernehme(s, session);
+  const haken = [...$('warmup').querySelectorAll('.kv.check input')];
+  s.wu.forEach(i => { if (haken[i]) { haken[i].checked = true; haken[i].closest('.kv').classList.add('erledigt'); } });
+  if (haken.length && haken.every(c => c.checked)) haken[0].closest('details').open = false;
+  const zg = $('zugabe-gespielt'); if (zg) zg.checked = !!session.zugabe;
+  const mg = $('mobility-gemacht'); if (mg) mg.checked = !!session.mobility;
+  renderHilfs();
+  renderSession();
+  sichereEinheit();
+  const f = ZW.fortschritt(s);
+  banner(t('zw.fortgesetzt', { fertig: f.fertig, gesamt: f.gesamt }), 'ok', 3000);
+}
+
 function startSession() {
   const plan = P.planWorkout(state, config, workoutOverride || state.next);
   const d = C.directive(state, config, new Date(), letzterLog, stimme, erholung, radFuerMerch());
@@ -1015,13 +1059,14 @@ function startSession() {
       </div>
     </details>` : ''}`;
   session.mobility = null;
-  if (mobility) $('mobility-gemacht').onchange = e => { if (session) session.mobility = e.target.checked ? mobility.id : null; };
+  if (mobility) $('mobility-gemacht').onchange = e => { if (session) session.mobility = e.target.checked ? mobility.id : null; sichereEinheit(); };
   $('warmup').querySelectorAll('.kv.check input').forEach(cb => {
     cb.onchange = () => {
       cb.closest('.kv').classList.toggle('erledigt', cb.checked);
       // Alles abgehakt: der Soundcheck klappt zu, damit der erste Satz nach oben rutscht.
       const alle = [...$('warmup').querySelectorAll('.kv.check input')];
       if (alle.every(c => c.checked)) cb.closest('details').open = false;
+      sichereEinheit();
     };
   });
   if (wuSek) wuBinde(wuSek);
@@ -1038,7 +1083,7 @@ function startSession() {
         <label class="zugabe-check"><input type="checkbox" id="zugabe-gespielt"> ${t('ses.zugabeGespielt')}</label>
       </div>
     </details>`;
-  $('zugabe-gespielt').onchange = e => { if (session) session.zugabe = e.target.checked; };
+  $('zugabe-gespielt').onchange = e => { if (session) session.zugabe = e.target.checked; sichereEinheit(); };
 
   session.hilfs = [];
   $('hilfs').innerHTML = '';
@@ -1051,6 +1096,7 @@ function startSession() {
   }
   renderSession();
   show('session');
+  sichereEinheit();
 }
 
 /* ======================= Aftershow: Hilfsuebungen =======================
@@ -1102,6 +1148,7 @@ function renderHilfs() {
     });
     z.querySelector('.hz-plus').onclick = () => hilfsPicker(eintrag, HL.letztesMal(logs, eintrag.id));
   });
+  sichereEinheit();
 }
 
 function hilfsPicker(eintrag, letzt) {
@@ -1236,6 +1283,7 @@ function recordSet(li, si, reps) {
   renderSession();
   // Aufgeklappte Erklaerungen ueberleben das Neuzeichnen.
   $('session-body').querySelectorAll('details.info').forEach((d, i) => d.open = !!offenIdx[i]);
+  sichereEinheit();
 }
 
 function openPicker(li, si) {
@@ -1607,6 +1655,7 @@ async function finishSession() {
   } catch { S.queue(log); banner(t('msg.keinNetz'), '', 6000); }
   aktiviereGefuehlChips();
   session = null;
+  ZW.loesche();
   workoutOverride = null;
   zeigeNeueAufnaeher(log, before.history || []);
 }
@@ -1949,7 +1998,7 @@ $('logout').onclick = async () => {
 $('finish').onclick = finishSession;
 // Neu zeichnen: Vor der Einheit kann eine Anpassung (Pause, Satzschema)
 // den Zustand geaendert haben — sonst stuende auf Home der alte Stand.
-$('abort').onclick = () => { if (confirm(t('ses.verwerfen'))) { stopRest(); wuStopp(); session = null; renderHome(); show('home'); } };
+$('abort').onclick = () => { if (confirm(t('ses.verwerfen'))) { stopRest(); wuStopp(); session = null; ZW.loesche(); renderHome(); show('home'); } };
 $('done-ok').onclick = () => { renderHome(); show('home'); };
 
 /**
@@ -4130,6 +4179,7 @@ function aendereGewicht(li, richtung) {
   const offen = [...$('session-body').querySelectorAll('details.info')].map(d => d.open);
   renderSession();
   $('session-body').querySelectorAll('details.info').forEach((d, i) => d.open = !!offen[i]);
+  sichereEinheit();
 }
 
 /* ================= Max-Out ================= */

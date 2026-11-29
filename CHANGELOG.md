@@ -10,6 +10,19 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.10
+
+### Neu
+- **Die Einheit überlebt einen Absturz.** Bisher lag eine laufende Einheit nur im Arbeitsspeicher und wurde erst mit „Geschafft“ geschrieben; stürzte die App ab oder
+  beendete das System sie im Hintergrund, waren alle abgehakten Sätze weg. Jetzt wird der Stand nach jedem Satz, jeder Gewichtsänderung, jedem Haken (Soundcheck, Zugabe,
+  Mobility, Aftershow) und beim Verbergen der Seite auf dem Gerät gesichert. Beim nächsten Öffnen steht oben auf Heute die Karte **„Unfertige Einheit“**
+  („Workout B · 7 von 15 Sätzen · gestartet 10:12“) mit **Fortsetzen** und **Verwerfen**. Fortsetzen plant neu und legt die gesicherten Eingaben darauf.
+- Der Stand liegt nur auf diesem Gerät, nie im Datenrepo. Er verschwindet mit „Geschafft“ und beim Abbrechen, verfällt nach 18 Stunden und wird verworfen, wenn er kaputt
+  ist oder nicht mehr zu den geplanten Übungen passt (nichts wird untergemischt).
+- Gilt vorerst für das Krafttraining (5×5). Jam, Kurs, Unplugged, Mosh Pit und Max-Out sichern noch nicht.
+
+---
+
 ## 2026-11-29.9
 
 ### Behoben
