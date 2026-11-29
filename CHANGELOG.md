@@ -10,6 +10,14 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.16
+
+### Neu
+- **Saiten und Poster: zwei Sammlungen am Merch-Stand.** Sechs Saiten (hohes e bis tiefes E) werden an 3, 10, 25, 50, 100 und 200 verschiedenen Trainingstagen aufgezogen. Sie fallen aus dem Log und sind auf jedem Gerät gleich. Sechs Poster (Garage, Blitz, Totenkopf, Flamme, Arena, Krone) hängen ab einem Bestwert von 15, 30, 50, 75, 100 und 150 Punkten bei *Takt halten*. Der Bestwert gehört nur dem Gerät, also auch die Poster. Jedes Stück hat sein eigenes Pixelbild (`assets/pixel/sammlung.png`); ein neues Poster meldet ein Banner.
+
+### Behoben
+- `version.json` war leer und ist wieder gefüllt, sonst erkennt die App keine neue Fassung.
+
 ## 2026-11-29.15
 
 ### Neu

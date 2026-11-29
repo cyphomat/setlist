@@ -33,6 +33,7 @@ import * as ZU from './zusammen.js';
 import * as GT from './gitarren.js';
 import * as PL from './plektren.js';
 import * as TS from './taktspiel.js';
+import * as SM from './sammlung.js';
 import * as DR from './drops.js';
 import * as RD from './roadie.js';
 import * as AD from './advent.js';
@@ -1596,9 +1597,11 @@ function taktBeenden() {
   cancelAnimationFrame(takt.raf);
   const { punkte } = takt.stand;
   takt = null;
-  if (TS.istRekord(punkte, taktBest())) {
+  const alt = taktBest();
+  if (TS.istRekord(punkte, alt)) {
     try { localStorage.setItem(TAKT_BEST, String(punkte)); } catch { /* ohne Speicher bleibt es beim Spiel */ }
-    banner(t('takt.rekord', { n: punkte }), 'ok');
+    const neue = SM.neuePoster(alt, punkte);
+    banner(neue.length ? t('sm.neuesPoster', { name: t(`sm.name.${neue[neue.length - 1]}`) }) : t('takt.rekord', { n: punkte }), 'ok');
   }
   if ($('takt-dialog').open) $('takt-dialog').close();
 }
@@ -7846,6 +7849,29 @@ function kutteMini(liste, bpListe, rang, looks = ['denim'], titel = '') {
   };
 }
 
+/** Saiten (aus dem Log) und Poster (aus dem Bestwert dieses Geraets), js/sammlung.js. */
+function sammlung(logs) {
+  const box = $('merch-sammlung');
+  if (!box) return;
+  const n = SM.SAITEN.length + SM.POSTER.length;
+  const karte = (x, art, i) => {
+    const da = !!x.verdient;
+    const stand = t(`sm.stand.${art}`, { ist: x.ist.toLocaleString(locale()), ziel: x.ziel.toLocaleString(locale()) });
+    const wann = art === 'saite' ? t('sm.verdient', { datum: datumLang(x.verdient) }) : t('sm.da');
+    return `<div class="bp-karte${da ? '' : ' offen'}">
+      <span class="smix" style="--i:${i};--n:${n}" aria-hidden="true"></span>
+      <b>${escHtml(t(`sm.name.${x.id}`))}</b>
+      <span class="fine">${escHtml(t(`sm.was.${art}`, { n: x.ziel.toLocaleString(locale()) }))}</span>
+      <span class="fine">${escHtml(da ? wann : stand)}</span>
+    </div>`;
+  };
+  box.innerHTML = `<p class="sm-kopf">${escHtml(t('sm.saiten'))}</p>
+    <div class="bp-wand">${SM.saiten(logs).map((s, i) => karte(s, 'saite', i)).join('')}</div>
+    <p class="sm-kopf">${escHtml(t('sm.poster'))}</p>
+    <div class="bp-wand">${SM.poster(taktBest()).map((p, i) => karte(p, 'poster', SM.SAITEN.length + i)).join('')}</div>
+    <p class="fine">${escHtml(t('sm.fine'))}</p>`;
+}
+
 const BP_KEY = 'setlist.rueckenpatch';
 function bpWahl() { try { return localStorage.getItem(BP_KEY) || null; } catch { return null; } }
 function bpMerke(id) { try { localStorage.setItem(BP_KEY, id); } catch { /* ohne Speicher bleibt es beim letzten verdienten */ } }
@@ -8042,7 +8068,7 @@ async function zeigeMerch(von = 'home') {
   merchVon = von;
   rangGewaehlt = null;
   show('merch');
-  const leeren = () => ['merch-rang', 'merch-monat', 'merch-kv', 'merch-vitrine', 'merch-kutte', 'merch-rueck', 'merch-platten', 'merch-shirts', 'merch-album', 'merch-bilanz']
+  const leeren = () => ['merch-rang', 'merch-monat', 'merch-kv', 'merch-vitrine', 'merch-kutte', 'merch-rueck', 'merch-sammlung', 'merch-platten', 'merch-shirts', 'merch-album', 'merch-bilanz']
     .forEach(id => { $(id).innerHTML = ''; });
   if (!config) {
     leeren();
@@ -8141,6 +8167,7 @@ function renderMerch(logs) {
   // Rueckenpatches
   const bpListe = BP.rueckenpatches(logs, config, { fahrten, heute, soundchecks });
   rueckenpatches(bpListe);
+  sammlung(logs);
   { const ts = talentStand(logs); kutteMini(liste, bpListe, M.rang(logs, fahrten), TA.looks(ts.haben, ts.liste), titelText(ts.w)); }
 
   // Schallplatten
