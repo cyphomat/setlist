@@ -10,18 +10,20 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
-## 2026-11-29.8
+## 2026-11-29.9
 
-### Neu
-- **Debug-Schalter für die Monats-Tour** (Backstage → App → Debug). Senkt das Soll der laufenden Tour so, dass **eine saubere Krafteinheit heute** den Endgegner
-  fällt: Kraft und „sauber“ brauchen eine mehr als bis gestern, das Nebenziel (Rad oder Jam) ist auf den Stand von gestern erlassen. Das Soll rutscht nicht mit der
-  Einheit von heute mit und beginnt jeden Tag neu. Zum Ausprobieren von Siegkarte, Ansage „Tour komplett“ und Aufnähern. Gilt nur für den Monat, in dem er
-  eingeschaltet wurde, und nur auf diesem Gerät; die Tour-Karte sagt, solange er an ist, dass das Soll gesenkt ist. Aufnäher und Rückenpatch rechnen mit, solange er an ist;
-  danach ist alles wieder wie vorher. An den Daten ändert er nichts.
+### Behoben
+- **Die App lud nicht mehr** (Fassung 2026-11-29.8): Dem Debug-Schalter fehlte in `app.js` die Importzeile, die Seite brach beim Laden mit „DBG is not defined“ ab. Der
+  Debug-Schalter für die Monats-Tour ist wieder entfernt; der Akku bleibt. Wer `.8` geladen hat, bekommt mit dieser Fassung wieder eine funktionierende App
+  (bei der installierten App ggf. zweimal öffnen).
+
+### Geändert
+- **Schutz gegen diese Fehlerart:** Ein neuer Test (`tests/importe.test.js`) prüft den Quelltext aller Module: Jedes benutzte Modul-Kürzel (`M.`, `DR.`, `TA.` …) muss
+  importiert sein, und jedes importierte muss benutzt werden. Bisher sah das weder `node --check` noch ein anderer Test, weil `app.js` in den Tests nicht läuft.
 
 ---
 
-## 2026-11-29.8
+## 2026-11-29.7
 
 ### Neu
 - **Ein kleines Versteck für müde Tage.** Wer es findet, sieht einen Akku, der sich auflädt, während der Roadie einen Espresso bringt, und bekommt einen Satz zum

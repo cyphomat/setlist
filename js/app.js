@@ -5554,25 +5554,6 @@ document.querySelectorAll('.themen button[data-thema]').forEach(b => {
   };
 });
 
-/* ---------- Debug: Monats-Tour (debug.js) ----------
-   Nur dieses Geraet, nur dieser Monat. Das Soll sinkt (merch.js), die Tour-Karte sagt es. */
-M.setzeTourDebug(DBG.tourDebug());
-function renderDebugSchalter() {
-  const an = !!DBG.tourDebug();
-  document.querySelectorAll('.debug-wahl button').forEach(b => b.classList.toggle('an', (b.dataset.debug === 'an') === an));
-}
-document.querySelectorAll('.debug-wahl button').forEach(b => {
-  b.onclick = () => {
-    const an = b.dataset.debug === 'an';
-    DBG.setzeTourDebug(an);
-    M.setzeTourDebug(DBG.tourDebug());
-    renderDebugSchalter();
-    banner(t(an ? 'dbg.angeschaltet' : 'dbg.ausgeschaltet'), 'ok', 3500);
-    try { renderHome(); } catch { /* ohne Daten gibt es nichts zu zeichnen */ }
-  };
-});
-renderDebugSchalter();
-
 /* ---------- Ansager an/aus ----------
    Beim Einschalten einmal zur Probe — dann weiss man, worauf man sich
    einlaesst. */
@@ -7742,7 +7723,6 @@ function monatsTourHtml(touren) {
         : t('mt.stand', { n: jetzt.ziele.length - offen, gesamt: jetzt.ziele.length }))}</p>`}
       ${frueher.length ? `<details class="mt-frueher"><summary>${escHtml(t('mt.frueher'))}</summary>
         <ol class="termine">${frueher.map(zeile).join('')}</ol></details>` : ''}
-      ${jetzt.debug ? `<p class="fine mt-debug">${escHtml(t('mt.debug'))}</p>` : ''}
       <p class="fine">${escHtml(t('mt.fine'))}</p>
     </div>`;
 }
