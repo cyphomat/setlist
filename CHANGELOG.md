@@ -10,6 +10,22 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.11
+
+### Geändert
+- **Der Handschlag zu zweit geht jetzt per Code, ein Schritt je Person, ohne Link.** Bisher: Einladung teilen, Link öffnen, Antwort zurückschicken, noch ein Link. Auf dem iPhone
+  öffnet ein Link Safari, und das hat einen eigenen Speicher, getrennt von der installierten App; die Antwort kam dort nicht an. Jetzt: Die erste Person checkt mit dem Namen
+  der anderen ein, die App zeigt einen vierstelligen Code groß zum Vorlesen. Die zweite Person gibt ihn unter „Oder: Code bekommen?“ ein (mit dem Namen der ersten) und
+  ist sofort bestätigt; die erste tippt „… hat den Code eingegeben“. Keine Nachricht, kein Link, keine Einladung zum Einfügen.
+- **„Bestätigt“ heißt jetzt:** beide haben denselben Code eingegeben. Die Telefone gleichen nichts miteinander ab (ohne Server geht das nicht), und der alte Handschlag
+  hat auch nichts geprüft; fälschungssicher war er nie und soll es nicht sein. Der Beleg bleibt der Gig-Log am selben Tag.
+- **Eine Zeile je Partner und Tag.** Stand für denselben Partner am selben Tag zweimal da (eine alte Einladung und eine neue Bestätigung), zeigt die App nur noch eine,
+  die bestätigte.
+- Die Datei je Verabredung unter `zusammen/` bleibt gleich aufgebaut, nur `code` kommt dazu. Bestehende Verabredungen, Tage und Aufnäher ändern sich nicht. Alte Links
+  gelten weiter, und eine alte, noch offene Verabredung lässt sich mit einem Tipp bestätigen.
+
+---
+
 ## 2026-11-29.10
 
 ### Neu

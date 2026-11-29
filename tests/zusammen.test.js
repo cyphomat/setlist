@@ -182,4 +182,78 @@ eq('als Einladender: nichts', ZU.antwortGesendet(e('2026-10-23')), null);
 eq('nichts', ZU.antwortGesendet(null), null);
 ok('Eingabe bleibt unveraendert', (() => { ZU.antwortGesendet(gast); return gast.bestaetigt === false; })());
 
+print('\n--- Handschlag per Code ---');
+{
+  const D = '2026-11-29';
+  eq('Code: vier Ziffern', ZU.neuerCode().length, 4);
+  ok('Code liegt zwischen 1000 und 9999', Array.from({ length: 200 }, () => Number(ZU.neuerCode())).every(n => n >= 1000 && n <= 9999));
+  eq('Code aus einer Zahl: 0', ZU.neuerCode(0), '1000');
+  eq('Code aus einer Zahl: 8999', ZU.neuerCode(8999), '9999');
+  eq('Code aus einer Zahl: 9000 faengt neu an', ZU.neuerCode(9000), '1000');
+  eq('Code aus einer negativen Zahl bleibt gueltig', ZU.istCode(ZU.neuerCode(-5)), true);
+  ok('es kommen verschiedene Codes vor', new Set(Array.from({ length: 50 }, () => ZU.neuerCode())).size > 10);
+  eq('istCode: 4817', ZU.istCode('4817'), true);
+  eq('istCode: Zahl', ZU.istCode(4817), true);
+  eq('istCode: drei Ziffern', ZU.istCode('481'), false);
+  eq('istCode: fuenf Ziffern', ZU.istCode('48171'), false);
+  eq('istCode: Buchstaben', ZU.istCode('48a7'), false);
+  eq('istCode: nichts', ZU.istCode(null), false);
+  eq('bereinigeCode: Leerzeichen', ZU.bereinigeCode('48 17'), '4817');
+  eq('bereinigeCode: Bindestrich', ZU.bereinigeCode('48-17'), '4817');
+  eq('bereinigeCode: zu kurz', ZU.bereinigeCode('481'), null);
+  eq('bereinigeCode: zu lang', ZU.bereinigeCode('48171'), null);
+  eq('bereinigeCode: leer', ZU.bereinigeCode(''), null);
+  eq('bereinigeCode: null', ZU.bereinigeCode(null), null);
+
+  const e1 = ZU.alsEinlader({ datum: D, mit: 'Helmut' });
+  eq('Einlader: Rolle', e1.rolle, 'einlader');
+  eq('Einlader: noch nicht bestaetigt', e1.bestaetigt, false);
+  ok('Einlader: hat einen Code', ZU.istCode(e1.code));
+  eq('Einlader: Name', e1.mit, 'Helmut');
+  eq('Einlader mit festem Code', ZU.alsEinlader({ datum: D, mit: 'H', code: '1234' }).code, '1234');
+  eq('Einlader: kaputtes Datum', ZU.alsEinlader({ datum: 'heute', mit: 'H' }), null);
+  ok('Einlader: eigene Kennung', ZU.istId(e1.id));
+  const g = ZU.alsGast({ datum: D, mit: 'Anna', code: '48 17' });
+  eq('Gast: Rolle', g.rolle, 'gast');
+  eq('Gast: sofort bestaetigt', g.bestaetigt, true);
+  eq('Gast: Code bereinigt', g.code, '4817');
+  eq('Gast: Name', g.mit, 'Anna');
+  eq('Gast: kein Code, kein Eintrag', ZU.alsGast({ datum: D, mit: 'Anna', code: '12' }), null);
+  eq('Gast: ohne Code', ZU.alsGast({ datum: D, mit: 'Anna' }), null);
+  ok('Einlader und Gast haben verschiedene Kennungen', ZU.alsGast({ datum: D, mit: 'A', code: '1234' }).id !== ZU.alsGast({ datum: D, mit: 'A', code: '1234' }).id);
+  eq('bestaetige: wird bestaetigt', ZU.bestaetige(e1).bestaetigt, true);
+  eq('bestaetige: Code bleibt', ZU.bestaetige(e1).code, e1.code);
+  eq('bestaetige: Rolle bleibt', ZU.bestaetige(e1).rolle, 'einlader');
+  eq('bestaetige: das Original bleibt', e1.bestaetigt, false);
+  eq('bestaetige: schon bestaetigt', ZU.bestaetige(g).bestaetigt, true);
+  eq('bestaetige: nichts', ZU.bestaetige(null), null);
+  eq('bestaetige: Unsinn', ZU.bestaetige({ id: 'x' }), null);
+
+  eq('Eintrag mit Code: Code wird geschrieben', ZU.eintrag({ id: ID, datum: D, mit: 'M', rolle: 'gast', code: '1234' }).code, '1234');
+  ok('Eintrag ohne Code: kein Feld', !('code' in ZU.eintrag({ id: ID, datum: D, mit: 'M', rolle: 'gast' })));
+  ok('Eintrag mit kaputtem Code: kein Feld', !('code' in ZU.eintrag({ id: ID, datum: D, mit: 'M', rolle: 'gast', code: 'abcd' })));
+  eq('ausDatei behaelt den Code', ZU.ausDatei({ id: ID, datum: D, mit: 'M', rolle: 'gast', bestaetigt: true, code: '4817' }).code, '4817');
+  eq('Datei aus der alten Zeit (ohne Code) bleibt lesbar', ZU.ausDatei({ id: ID, datum: D, mit: 'M', rolle: 'einlader', bestaetigt: false }).mit, 'M');
+
+  print('  -- einzigartig --');
+  const alt = { id: 'aaaaaaaaaa', datum: D, mit: 'Helmut', rolle: 'einlader', bestaetigt: false };
+  const neu = { id: 'bbbbbbbbbb', datum: D, mit: 'helmut', rolle: 'gast', bestaetigt: true, code: '1234' };
+  eq('zwei mit demselben Namen: eine Zeile', ZU.einzigartig([alt, neu]).length, 1);
+  eq('die bestaetigte gewinnt', ZU.einzigartig([alt, neu])[0].id, 'bbbbbbbbbb');
+  eq('auch in der anderen Reihenfolge', ZU.einzigartig([neu, alt])[0].id, 'bbbbbbbbbb');
+  eq('zwei unbestaetigte: die spaetere', ZU.einzigartig([alt, { ...alt, id: 'cccccccccc' }])[0].id, 'cccccccccc');
+  eq('zwei bestaetigte: die spaetere', ZU.einzigartig([{ ...neu, id: 'dddddddddd' }, neu])[0].id, 'bbbbbbbbbb');
+  eq('Gross- und Kleinschreibung egal', ZU.einzigartig([alt, { ...alt, id: 'cccccccccc', mit: 'HELMUT' }]).length, 1);
+  eq('andere Person: bleibt', ZU.einzigartig([alt, { ...alt, id: 'cccccccccc', mit: 'Max' }]).length, 2);
+  eq('anderer Tag: bleibt', ZU.einzigartig([alt, { ...alt, id: 'cccccccccc', datum: '2026-11-28' }]).length, 2);
+  eq('ohne Namen: jede fuer sich', ZU.einzigartig([{ ...alt, mit: '' }, { ...alt, id: 'cccccccccc', mit: '' }]).length, 2);
+  eq('die Reihenfolge der ersten Nennung bleibt', ZU.einzigartig([alt, { ...alt, id: 'cccccccccc', mit: 'Max' }, neu]).map(x => x.mit).join(), 'helmut,Max');
+  eq('leer', ZU.einzigartig([]).length, 0);
+  eq('kaputte Eintraege stoeren nicht', ZU.einzigartig([null, undefined, alt]).length, 1);
+  const rein = [alt, neu]; const kopie = JSON.stringify(rein); ZU.einzigartig(rein);
+  eq('die Liste bleibt unveraendert', JSON.stringify(rein), kopie);
+  eq('die gemeinsamen Tage zaehlen weiter', ZU.gemeinsameTage([alt, neu], new Set([D])).length, 1);
+  eq('bestaetigt am Tag, wenn eine bestaetigt ist', ZU.gemeinsameTage([alt, neu], new Set([D]))[0].bestaetigt, true);
+}
+
 print(`\n========== Gesamt: ${pass} bestanden, ${fail} fehlgeschlagen ==========\n`);
