@@ -1295,6 +1295,9 @@ button.tstop:hover .szene{border-color:var(--muted)}
    Pixel-Shirts aus assets/pixel/shirts.png (je Stoff vorne | hinten),
    das Emblem aus embleme.png. Der Druck waechst mit dem Shirt (cqw), die
    Tinte ist --tape: hell auf jedem der dunklen Stoffe, in beiden Themen. */
+/* Zu zweit: der Handschlag-Code gross zum Vorlesen (js/zusammen.js) */
+.zu-code{margin:6px 0;font-family:var(--display);font-size:3rem;line-height:1;letter-spacing:.18em;color:var(--akzent);text-align:center;font-variant-numeric:tabular-nums}
+.zu-oder{margin:14px 0 4px;padding-top:10px;border-top:1px solid var(--line);font-size:0.875rem;color:var(--muted)}
 /* Unfertige Einheit (js/zwischenstand.js): Karte oben auf Heute */
 .fortsetzen{margin:0 0 12px;border-left:3px solid var(--akzent)}
 .fortsetzen p{margin:6px 0 10px}

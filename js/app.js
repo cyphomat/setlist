@@ -7233,22 +7233,27 @@ async function speichereZusammen(e, meldung) {
   catch { S.queue({ type: 'zusammen', ...e }); banner(t('msg.keinNetz'), '', 6000); }
 }
 
+/* ----- Handschlag per Code (zusammen.js): ein Schritt je Person, ohne Link ----- */
+
 async function eincheckenZusammen(name) {
-  const e = ZU.eintrag({ id: ZU.neueId(), datum: session.date, mit: name, rolle: 'einlader' });
+  const e = ZU.alsEinlader({ datum: session.date, mit: name });
   if (e) await speichereZusammen(e, t('zu.gespeichert', { name: e.mit }));
 }
 
-/* ----- Handschlag: Einladung teilen, annehmen, bestaetigen ----- */
+/** Die zweite Person: Code und Name eingegeben, damit ist die eigene Seite bestaetigt. */
+async function codeEingegeben(codeText, name) {
+  const code = ZU.bereinigeCode(codeText);
+  if (!code) { banner(t('zu.codeFalsch'), 'err', 4000); return false; }
+  if (!name) { banner(t('zu.nameFehltAndere'), 'err', 4000); return false; }
+  const e = ZU.alsGast({ datum: session.date, mit: name, code });
+  if (!e) return false;
+  await speichereZusammen(e, t('zu.link.bestaetigt', { name: e.mit }));
+  return true;
+}
 
-/** Die Adresse der App ohne alles Weitere — die Basis fuer Einladungslinks. */
-const appAdresse = () => `${location.origin}${location.pathname}`;
-
-/**
- * Ein Link mit Einladung im Fragment wird vor allem anderen gemerkt und aus
- * der Adresszeile genommen: so geht er beim Einrichten und bei einem
- * Neuladen nicht verloren, steht nicht im Verlauf und wird nicht zweimal
- * verarbeitet. Verarbeitet wird er erst, wenn die App steht (pruefeEinladung).
- */
+/*  Alte Links (vor dem Code) gelten weiter: Ein Link mit Einladung im Fragment wird vor allem anderen gemerkt und aus
+    der Adresszeile genommen, damit er beim Einrichten und bei einem Neuladen nicht verloren geht und nicht zweimal
+    verarbeitet wird. Verarbeitet wird er erst, wenn die App steht (pruefeEinladung). Neue Links gibt es nicht mehr. */
 function merkeEinladung() {
   if (!/zusammen=/.test(location.hash)) return;
   try { localStorage.setItem(OFFEN_KEY, location.hash.slice(0, ZU.LINK_MAX)); } catch { /* ohne Speicher: dann eben nicht */ }
@@ -7262,10 +7267,8 @@ async function pruefeEinladung() {
 }
 
 /**
- * Eine Einladung oder Antwort aus einem Link oder eingefuegtem Text. Eine
- * Einladung wird nie ungefragt angenommen; die Antwort auf die eigene
- * Einladung schon, sie aendert nur die eigene Datei. Gibt zurueck, ob es
- * danach in Ordnung ist.
+ * Eine alte Einladung oder Antwort aus einem Link. Eine Einladung wird nie ungefragt angenommen; die Antwort auf die
+ * eigene Einladung schon, sie aendert nur die eigene Datei. Gibt zurueck, ob es danach in Ordnung ist.
  */
 async function verarbeiteEinladung(text) {
   const e = ZU.lies(text);
@@ -7286,86 +7289,34 @@ async function verarbeiteEinladung(text) {
   return true;
 }
 
-/** Teilen ueber das Teilen-Menue; ohne das in die Zwischenablage, zuletzt zum Abtippen. */
-async function teileLink(link, text) {
-  if (navigator.share) {
-    try { await navigator.share({ title: 'Setlist', text, url: link }); return; }
-    catch (e) { if (e && e.name === 'AbortError') return; }
-  }
-  await kopiereLink(link);
-}
-
-async function kopiereLink(link) {
-  try { await navigator.clipboard.writeText(link); banner(t('zu.kopiert'), 'ok'); }
-  catch { prompt(t('zu.linkManuell'), link); }
-}
-
-/** Der eigene Name aus einer Einladung wird gemerkt, wenn noch keiner in der Konfiguration steht. */
-async function merkeEigenenNamen(n) {
-  if (!n || PS.eigenerName(config)) return;
-  try {
-    const datei = await S.readFile('config.json');
-    if (!datei) return;
-    const neu = PS.setzeName(datei.data, n);
-    await S.writeFile('config.json', neu, 'Name für Trainingspartner', datei.sha);
-    config = neu;
-  } catch { /* der Link geht auch ohne gespeicherten Namen */ }
-}
-
-/** Eine Verabredung von heute als Zeile; je nach Rolle mit dem Weg zum Handschlag darunter. */
+/** Eine Verabredung von heute als Zeile; ist sie noch nicht bestaetigt, mit dem Code und dem Knopf darunter. */
 function zusammenKarte(e) {
   const name = e.mit || t('zu.partnerOhneName');
-  const ich = `<label class="feld"><span>${escHtml(t('zu.deinName'))}</span>
-    <input class="zu-ich" type="text" maxlength="${ZU.NAME_MAX}" autocomplete="off"
-      value="${escHtml(PS.eigenerName(config) || '')}"></label>`;
-  const knoepfe = teilen => `<div class="zu-knoepfe">
-    <button type="button" class="btn zu-teilen">${escHtml(teilen)}</button>
-    <button type="button" class="btn zu-kopieren">${escHtml(t('zu.kopieren'))}</button></div>`;
-  let aktion = '';
-  if (e.rolle === 'einlader' && !e.bestaetigt) {
-    aktion = `<details class="info"><summary>${escHtml(t('zu.handschlagTitel', { name }))}</summary><div class="body">
-      <p>${escHtml(t('zu.handschlagHinweis'))}</p>${ich}${knoepfe(t('zu.teilen'))}
-      <label class="feld"><span>${escHtml(t('zu.antwortEinfuegen'))}</span>
-        <input class="zu-antwort" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      <button type="button" class="btn zu-bestaetigen">${escHtml(t('zu.bestaetigen'))}</button></div></details>`;
-  } else if (e.rolle === 'gast') {
-    aktion = `<details class="info"><summary>${escHtml(t('zu.antwortTitel', { name }))}</summary><div class="body">
-      <p>${escHtml(t('zu.antwortHinweis', { name }))}</p>${ich}${knoepfe(t('zu.antwortTeilen'))}</div></details>`;
-  }
+  const aktion = e.bestaetigt ? '' : `<details class="info" open><summary>${escHtml(t('zu.handschlagTitel', { name }))}</summary><div class="body">
+      ${e.code
+        ? `<p class="zu-code" role="img" aria-label="${escHtml(t('zu.codeLabel'))} ${escHtml(e.code.split('').join(' '))}">${escHtml(e.code)}</p>
+           <p>${escHtml(t('zu.codeHinweis', { name }))}</p>`
+        : `<p>${escHtml(t('zu.altHinweis', { name }))}</p>`}
+      <button type="button" class="btn zu-bestaetigen">${escHtml(e.code ? t('zu.hatEingegeben', { name: name.toUpperCase() }) : t('zu.bestaetigen'))}</button></div></details>`;
   return `<div data-zid="${escHtml(e.id)}"><p class="zu-heute"><b>${escHtml(t('zu.heute'))}</b>
-    ${escHtml(name)} · ${escHtml(t(e.bestaetigt ? 'zu.bestaetigtMarke' : e.rolle === 'gast' ? 'zu.angenommen' : 'zu.offen'))}</p>${aktion}</div>`;
+    ${escHtml(name)} · ${escHtml(t(e.bestaetigt ? 'zu.bestaetigtMarke' : 'zu.offen'))}</p>${aktion}</div>`;
 }
 
-function bindeZusammenKarte(karte, e) {
-  const feld = k => karte.querySelector(k);
-  const ich = () => ZU.bereinigeName(feld('.zu-ich') && feld('.zu-ich').value);
-  const link = () => ZU.einladungsLink(appAdresse(), { id: e.id, schritt: e.rolle === 'einlader' ? 1 : 2, von: ich() });
-  const text = () => (ich() ? t('zu.teilenText', { name: ich() }) : t('zu.teilenTextOhne'));
-  // Teilen muss synchron aus dem Tipp heraus starten, sonst verweigert es der Browser;
-  // das Merken des Namens geht danach.
-  // Die eingeladene Person gilt als bestaetigt, sobald sie die Antwort losschickt.
-  const gesendet = () => {
-    const neu = ZU.antwortGesendet(e);
-    if (neu) speichereZusammen(neu, t('zu.link.bestaetigt', { name: e.mit || t('zu.partnerOhneName') }));
-  };
-  if (feld('.zu-teilen')) feld('.zu-teilen').onclick = () => { teileLink(link(), text()); merkeEigenenNamen(ich()); gesendet(); };
-  if (feld('.zu-kopieren')) feld('.zu-kopieren').onclick = () => { kopiereLink(link()); merkeEigenenNamen(ich()); gesendet(); };
-  if (feld('.zu-bestaetigen')) {
-    feld('.zu-bestaetigen').onclick = async () => {
-      const eingabe = feld('.zu-antwort');
-      if (await verarbeiteEinladung(eingabe.value)) eingabe.value = '';
-    };
-  }
-}
-
-/** Die Zeile "Zu zweit trainieren" unter der Ansage: erst einchecken oder Einladung einfuegen, dann der Weg zum Handschlag. */
+/** Die Zeile "Zu zweit trainieren" unter der Ansage: einchecken (Code zeigen) oder einen Code eingeben, danach die Karte mit dem Stand. */
 function renderZusammen() {
   const box = $('session-zusammen');
   if (!box || !session) return;
-  const heute = ZU.amTag(zusammen, session.date);
+  const heute = ZU.einzigartig(ZU.amTag(zusammen, session.date));
   if (heute.length) {
     box.innerHTML = heute.map(zusammenKarte).join('');
-    box.querySelectorAll('[data-zid]').forEach(k => bindeZusammenKarte(k, heute.find(e => e.id === k.dataset.zid)));
+    box.querySelectorAll('[data-zid]').forEach(k => {
+      const e = heute.find(x => x.id === k.dataset.zid);
+      const knopf = k.querySelector('.zu-bestaetigen');
+      if (knopf) knopf.onclick = () => {
+        const neu = ZU.bestaetige(e);
+        if (neu) speichereZusammen(neu, t('zu.link.bestaetigt', { name: e.mit || t('zu.partnerOhneName') }));
+      };
+    });
     return;
   }
   const letzte = ZU.zuletztMit(zusammen);
@@ -7377,10 +7328,13 @@ function renderZusammen() {
       <label class="feld"><span>${escHtml(t('zu.mitWem'))}</span>
         <input id="zu-name" type="text" maxlength="${ZU.NAME_MAX}" autocomplete="off"></label>
       <button type="button" id="zu-los" class="btn">${escHtml(t('zu.einchecken'))}</button>
-      <label class="feld"><span>${escHtml(t('zu.einladungHast'))}</span>
-        <input id="zu-einladung" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
-          placeholder="${escHtml(t('zu.einladungPh'))}"></label>
-      <button type="button" id="zu-pruefen" class="btn">${escHtml(t('zu.pruefen'))}</button>
+      <p class="zu-oder">${escHtml(t('zu.codeKopf'))}</p>
+      <label class="feld"><span>${escHtml(t('zu.codeFeld'))}</span>
+        <input id="zu-code" type="text" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" autocomplete="off"
+          placeholder="${escHtml(t('zu.codePh'))}"></label>
+      <label class="feld"><span>${escHtml(t('zu.andereName'))}</span>
+        <input id="zu-andere" type="text" maxlength="${ZU.NAME_MAX}" autocomplete="off"></label>
+      <button type="button" id="zu-code-los" class="btn">${escHtml(t('zu.codeEingeben'))}</button>
     </div></details>`;
   const feld = $('zu-name');
   box.querySelectorAll('.chips button').forEach(b => {
@@ -7391,7 +7345,7 @@ function renderZusammen() {
     if (!name) { banner(t('zu.nameFehlt'), 'err', 4000); feld.focus(); return; }
     eincheckenZusammen(name);
   };
-  $('zu-pruefen').onclick = () => verarbeiteEinladung($('zu-einladung').value);
+  $('zu-code-los').onclick = () => codeEingegeben($('zu-code').value, ZU.bereinigeName($('zu-andere').value));
 }
 
 async function commitSoundcheck(eintrag) {

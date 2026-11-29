@@ -27,6 +27,15 @@ const ALPHABET = 'abcdefghijklmnopqrstuvwxyz234567';
 export const istId = s => ID.test(String(s == null ? '' : s));
 export const istDatum = s => DATUM.test(String(s == null ? '' : s));
 
+/** Der Handschlag-Code: vier Ziffern, die sich beide Personen im selben Raum vorlesen. */
+export const CODE = /^\d{4}$/;
+export const istCode = s => CODE.test(String(s == null ? '' : s));
+/** Aus einer Eingabe die vier Ziffern: Leerzeichen und Trennzeichen fallen weg. Null, wenn es keine vier sind. */
+export function bereinigeCode(s) {
+  const z = String(s == null ? '' : s).replace(/\D/g, '');
+  return istCode(z) ? z : null;
+}
+
 export const pfad = (datum, id) => `${ORDNER}/${datum}-${id}.json`;
 
 /** { datum, id } aus einem Pfad im Datenrepo, sonst null. */
@@ -62,10 +71,27 @@ export function neueId(bytes = null) {
   return Array.from({ length: 10 }, (_, i) => ALPHABET[(b[i] || 0) % 32]).join('');
 }
 
-/** Was geschrieben wird: nur die bekannten Felder. Null bei Unsinn. */
-export function eintrag({ id, datum, mit, rolle, bestaetigt = false } = {}) {
+/**
+ * Ein neuer Code, 1000 bis 9999. `zahl` (eine ganze Zahl) kommt nur fuer die Tests von aussen; sonst echter
+ * Zufall. Der Rest bei der Teilung durch 9000 ist bei 32 Bit vernachlaessigbar klein.
+ */
+export function neuerCode(zahl = null) {
+  let n = zahl;
+  if (!Number.isInteger(n)) {
+    const b = new Uint32Array(1);
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(b);
+    else b[0] = Math.floor(Math.random() * 4294967296);
+    n = b[0];
+  }
+  return String(1000 + (Math.abs(n) % 9000));
+}
+
+/** Was geschrieben wird: nur die bekannten Felder. Null bei Unsinn. `code` nur, wenn es einer ist (4 Ziffern). */
+export function eintrag({ id, datum, mit, rolle, bestaetigt = false, code } = {}) {
   if (!istId(id) || !istDatum(datum) || !ROLLEN.includes(rolle)) return null;
-  return { id, datum, mit: bereinigeName(mit) || '', rolle, bestaetigt: bestaetigt === true };
+  const e = { id, datum, mit: bereinigeName(mit) || '', rolle, bestaetigt: bestaetigt === true };
+  if (istCode(code)) e.code = String(code);
+  return e;
 }
 
 /** Eine gelesene Datei pruefen; so wie `eintrag`, aber aus fremden Daten. */
@@ -207,4 +233,50 @@ export function uebernehme(einladung, eintraege = [], datum) {
 export function antwortGesendet(e) {
   if (!e || e.rolle !== 'gast' || e.bestaetigt) return null;
   return eintrag({ ...e, bestaetigt: true });
+}
+
+/* ---------------------------------------------------------------
+   Der Handschlag per Code — ein Schritt je Person, ohne Link.
+
+     Die erste Person checkt ein; die App schlaegt einen Code vor.
+     Die zweite gibt denselben Code ein und gilt sofort als bestaetigt.
+     Die erste bestaetigt, wenn die zweite den Code eingegeben hat.
+
+   Beide Seiten fuehren nur ihre eigene Datei, und das Datenrepo der
+   anderen Person bleibt unberuehrt. Die Telefone gleichen nichts
+   miteinander ab (ohne Server geht das nicht): "bestaetigt" heisst,
+   beide haben denselben Code eingegeben. Faelschungssicher ist das
+   nicht und soll es nicht sein; der Beleg bleibt der Gig-Log am Tag.
+   Die alten Links (oben) gelten weiter.                                */
+
+/** Die erste Person: eingecheckt mit Namen, Code vorgeschlagen, noch nicht bestaetigt. */
+export function alsEinlader({ datum, mit, id = neueId(), code = neuerCode() } = {}) {
+  return eintrag({ id, datum, mit, rolle: 'einlader', bestaetigt: false, code });
+}
+
+/** Die zweite Person: hat den Code eingegeben (Eingabe wird bereinigt) und ist damit bestaetigt. Null bei einem Code, der keiner ist. */
+export function alsGast({ datum, mit, code, id = neueId() } = {}) {
+  const c = bereinigeCode(code);
+  return c ? eintrag({ id, datum, mit, rolle: 'gast', bestaetigt: true, code: c }) : null;
+}
+
+/** Dieselbe Verabredung, bestaetigt. Null bei Unsinn; war sie es schon, aendert sich nichts. */
+export const bestaetige = e => (e && typeof e === 'object' ? eintrag({ ...e, bestaetigt: true }) : null);
+
+/**
+ * Eine Zeile je Partner und Tag: wer mit demselben Namen zweimal eingetragen ist (etwa eine alte Einladung und
+ * eine neue), erscheint einmal. Die bestaetigte gewinnt, sonst die spaetere; die Reihenfolge der ersten
+ * Nennung bleibt. Ohne Namen zaehlt jede Verabredung fuer sich.
+ */
+export function einzigartig(eintraege = []) {
+  const reihe = [], index = new Map();
+  for (const e of eintraege) {
+    if (!e) continue;
+    const k = e.mit ? `${e.datum}|${e.mit.toLowerCase()}` : `${e.datum}|#${e.id}`;
+    if (!index.has(k)) { index.set(k, reihe.length); reihe.push(e); continue; }
+    const i = index.get(k), alt = reihe[i];
+    // die bestaetigte gewinnt; sind beide gleich, die spaetere
+    if (!(alt.bestaetigt && !e.bestaetigt)) reihe[i] = e;
+  }
+  return reihe;
 }
