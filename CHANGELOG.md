@@ -10,6 +10,11 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.18
+
+### Geändert
+- **Riff nachspielen ersetzt Takt halten.** Takt halten war zu leicht und zu öde: Wer wild tippte, bekam trotzdem Punkte. Jetzt leuchten und klingen sechs Saiten in einer Folge auf, du tippst sie nach. Jede geschaffte Runde hängt eine Saite an, ein falscher Ton beendet das Spiel, und gezählt wird die längste Folge. Der Knopf in der Pausenleiste und *Jetzt spielen* am Merch-Stand öffnen dasselbe Spiel. Der Bestwert liegt weiter nur auf dem Gerät, aber in einem neuen Schlüssel: die alten Takt-Punkte zählen nicht mehr, die Poster hängen bei 4, 6, 8, 10, 13 und 16 Saiten und sind neu zu verdienen.
+
 ## 2026-11-29.17
 
 ### Neu
