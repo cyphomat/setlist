@@ -6626,11 +6626,30 @@ function renderNeuKarte() {
 /* ---------- Talente (talente.js, punkte.js): Punkte aus dem Log, ausgegeben per Log-Eintrag `talent` ----------
    Ein Knoten wirkt nur auf die Quests (quests.js), nie auf das Training. Der Stand wird jedes Mal
    aus den Logs gerechnet; gespeichert ist nur, was ausgegeben wurde. */
+// Die Aufnaeher-Liste kostet Rechenzeit und wird auf einer Seite mehrmals gebraucht: je Stand einmal.
+let aufCache = { schluessel: '', liste: [] };
+function aufnaeherFuerPunkte(logs, heute) {
+  if (!config) return [];
+  const schluessel = [logs.length, P.ymd(heute), soundchecks.length, zusammen.length, alleFahrten.length, (S.cached().merchFahrten || []).length].join('|');
+  if (aufCache.schluessel === schluessel) return aufCache.liste;
+  let liste = [];
+  try { liste = M.aufnaeher(logs, config, waageFuerMerch(), heute, { fahrten: radFuerMerch(logs), planFuer: planFuerDatum, soundchecks, zusammen }); } catch { liste = []; }
+  aufCache = { schluessel, liste };
+  return liste;
+}
+
+// Der gewaehlte Titel: nur die Kennung, nur dieses Geraet.
+const TITEL_KEY = 'setlist.titel';
+function titelWahl() { try { return localStorage.getItem(TITEL_KEY) || null; } catch { return null; } }
+function setzeTitel(id) { try { if (id) localStorage.setItem(TITEL_KEY, id); else localStorage.removeItem(TITEL_KEY); } catch { /* ohne Speicher bleibt es ohne Titel */ } }
+/** Der gewaehlte Titel als Text, wenn er freigeschaltet ist, sonst leer. */
+function titelText(w) { const x = TA.titel(w, titelWahl()); return x ? DR.lokal(x.name, sprache()) : ''; }
+
 function talentStand(logs, heute = new Date()) {
   const liste = TA.aeste(DR.dropsBis(heute));
   const haben = TA.besitz(logs, liste);
   const w = TA.wirkungen(haben, liste);
-  const pk = PK.punkte(logs, heute, w);
+  const pk = PK.punkte(logs, heute, w, { aufnaeher: aufnaeherFuerPunkte(logs, heute) });
   return { liste, haben, w, pk, frei: PK.verfuegbar(pk.gesamt, haben) };
 }
 const astName = (a, sp) => DR.lokal(a.name, sp);
@@ -6662,8 +6681,9 @@ function renderTalente() {
   const box = $('talente-body');
   if (!box) return;
   const logs = alleLogs.length ? alleLogs : geladeneLogs();
-  box.innerHTML = TV.talenteHtml(talentStand(logs), { t, lokal: DR.lokal, datum: datumLang, esc: escHtml, sp: sprache(), frisch: talFrisch });
+  box.innerHTML = TV.talenteHtml(talentStand(logs), { t, lokal: DR.lokal, datum: datumLang, esc: escHtml, sp: sprache(), frisch: talFrisch, titelWahl: titelWahl() });
   box.querySelectorAll('[data-talent]').forEach(b => { b.onclick = () => kaufeTalent(b.dataset.talent); });
+  box.querySelectorAll('[data-titel]').forEach(sel => { sel.onchange = () => setzeTitel(sel.value); });
 }
 
 async function commitTalent(log) {
@@ -7429,7 +7449,7 @@ $('umzug').onclick = umziehen;
 const KV_LOOK_KEY = 'setlist.kutte.look';
 function kvLookWahl() { try { return localStorage.getItem(KV_LOOK_KEY) || null; } catch { return null; } }
 function kvLookMerke(id) { try { localStorage.setItem(KV_LOOK_KEY, id); } catch { /* ohne Speicher bleibt es beim Denim */ } }
-function kutteMini(liste, bpListe, rang, looks = ['denim']) {
+function kutteMini(liste, bpListe, rang, looks = ['denim'], titel = '') {
   const box = $('merch-kv');
   if (!box) return;
   const look = KV.look(looks, kvLookWahl());
@@ -7441,7 +7461,7 @@ function kutteMini(liste, bpListe, rang, looks = ['denim']) {
     return `<span class="kvpix" style="${px(p.x, p.y)};--i:${M.bildIndex(a)};--n:${M.BILDER.length}" title="${escHtml(patchName(a))}"></span>`;
   }).join('');
   const H = KV.HINTEN;
-  const rangName = t(`merch.r.${rang.id}`);
+  const rangName = t(`merch.r.${rang.id}`) + (titel ? ` · ${titel}` : '');
   box.innerHTML = `<div class="kv" style="--v:${KV.lookIndex(look)};--nl:${KV.LOOKS.length}">
     <div class="kv-buehne"><div class="kv-dreh">
       <div class="kv-seite vorne" role="img" aria-label="${escHtml(t('kv.vorne.bild', { n: v.ids.length }))}">
@@ -7699,12 +7719,15 @@ function renderMerch(logs) {
   const fahrten = radFuerMerch(logs);
   const liste = M.aufnaeher(logs, config, waageFuerMerch(), heute, { fahrten, planFuer: planFuerDatum, soundchecks, zusammen });
 
+  // Der gewaehlte Titel steht beim Rang und unter der Kutte
+  const titelRang = titelText(talentStand(logs).w);
+
   // Rang — freigespielte Stationen lassen sich wieder ansehen
   const r = M.rang(logs, fahrten);
   if (rangGewaehlt === null || rangGewaehlt > r.stufe) rangGewaehlt = r.stufe;
   $('merch-rang').innerHTML = `
     <div class="card rang">
-      <div class="kicker">${escHtml(tn('merch.rang.wochen', r.wochen))}</div>
+      <div class="kicker">${escHtml(tn('merch.rang.wochen', r.wochen))}${titelRang ? ` · ${escHtml(titelRang)}` : ''}</div>
       <div class="name" id="rang-name"></div>
       <div class="szene gross" id="rang-szene" role="img"></div>
       <p class="rang-wann" id="rang-wann"></p>
@@ -7763,7 +7786,7 @@ function renderMerch(logs) {
   // Rueckenpatches
   const bpListe = BP.rueckenpatches(logs, config, { fahrten, heute, soundchecks });
   rueckenpatches(bpListe);
-  { const ts = talentStand(logs); kutteMini(liste, bpListe, M.rang(logs, fahrten), TA.looks(ts.haben, ts.liste)); }
+  { const ts = talentStand(logs); kutteMini(liste, bpListe, M.rang(logs, fahrten), TA.looks(ts.haben, ts.liste), titelText(ts.w)); }
 
   // Schallplatten
   const s = M.schallplatten(logs);

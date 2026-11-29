@@ -199,4 +199,19 @@ print('\n--- Stil: nur Optik ---');
   eq('Meisterschaft kennt das Merkmal', T.meister([]).find(m => m.id === 'stil').kosmetik, true);
 }
 
+print('\n--- Titel ---');
+{
+  const hab = (...ks) => T.besitz(ks.map((id, i) => eintrag(id, `2026-11-${10 + i}`)), liste);
+  const w = T.wirkungen(hab('kraft-1', 'kraft-2', 'kraft-3', 'kraft-g1', 'kraft-m'), liste);
+  ok('die Titel haben Kennungen', w.titelListe.every(x => x.id && x.name && x.name.de));
+  eq('so viele Eintraege wie Titel', w.titelListe.length, w.titel.length);
+  ok('der Meister steht in der Liste', w.titelListe.some(x => x.id === 'kraft-m'));
+  eq('gewaehlter Titel gefunden', T.titel(w, 'kraft-m').name.de, 'Eisenmeister');
+  eq('unbekannter Titel: null', T.titel(w, 'quatsch'), null);
+  eq('ohne Wahl: null', T.titel(w, null), null);
+  eq('nicht freigeschaltet: null', T.titel(w, 'disziplin-m'), null);
+  eq('Synergie-Titel haben ihre Kennung', T.wirkungen(hab('kugel-1', 'kugel-2', 'beweglich-1', 'beweglich-2'), liste).titelListe.some(x => x.id === 'syn-rund'), true);
+  eq('ohne Knoten keine Titel', T.wirkungen([], liste).titelListe.length, 0);
+}
+
 print(`\n========== Gesamt: ${pass} bestanden, ${fail} fehlgeschlagen ==========\n`);

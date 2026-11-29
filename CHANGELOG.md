@@ -10,6 +10,17 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.4
+
+### Neu
+- **Zwei neue Punktequellen für den Talentbaum.** Ein **ganzer Drop** (alle Plektren, dazu die Zugabe) gibt 2 Punkte, und jede **komplette Aufnäher-Leiter**
+  (mindestens drei Stufen, alle erreicht) gibt 1 Punkt, etwa die Serien, Touren, Kilometer oder die Platten eines Lifts. Beides fällt aus dem Log; unter
+  „Woher die Punkte kommen“ stehen die Quellen mit Anzahl.
+- **Titelwahl.** Auf der Talente-Seite wählst du einen deiner Titel (Eisenträger, Meister, Synergien …). Der gewählte steht beim Rang im Merch-Stand und unter der
+  Kutte. Die Wahl merkt sich nur dieses Gerät.
+
+---
+
 ## 2026-11-29.3
 
 ### Neu

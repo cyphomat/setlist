@@ -181,10 +181,10 @@ export const DECKEL = { tonnenFaktor: 0.7, liftMinus: 7.5, lueckeWoche: 3 };
 /** Die Summe der Wirkungen aller freigeschalteten Knoten und aktiven Synergien, mit Deckel. */
 export function wirkungen(haben = [], liste = BASIS) {
   const knoten = new Map(alleKnoten(liste).map(k => [k.id, k]));
-  const w = { titel: [], tonnenFaktor: 1, liftMinus: 0, kugelDoppelt: false, mobilitaetZaehlt: false, mobilitaetWoche: false, lueckeWoche: 0, vortag: false, syn: [], looks: [] };
-  const anwenden = (wirkung, name) => {
+  const w = { titel: [], tonnenFaktor: 1, liftMinus: 0, kugelDoppelt: false, mobilitaetZaehlt: false, mobilitaetWoche: false, lueckeWoche: 0, vortag: false, syn: [], looks: [], titelListe: [] };
+  const anwenden = (wirkung, name, id) => {
     const { typ, wert } = wirkung;
-    if (typ === 'titel') w.titel.push(name);
+    if (typ === 'titel') { w.titel.push(name); w.titelListe.push({ id, name }); }
     else if (typ === 'tonnenFaktor') w.tonnenFaktor *= wert;
     else if (typ === 'liftMinus') w.liftMinus += wert;
     else if (typ === 'lueckeWoche') w.lueckeWoche += wert;
@@ -193,9 +193,9 @@ export function wirkungen(haben = [], liste = BASIS) {
   };
   for (const h of haben) {
     const k = knoten.get(h.id);
-    if (k) anwenden(k.wirkung, k.name);
+    if (k) anwenden(k.wirkung, k.name, k.id);
   }
-  for (const y of synergien(haben)) { anwenden(y.wirkung, y.name); w.syn.push(y.id); }
+  for (const y of synergien(haben)) { anwenden(y.wirkung, y.name, y.id); w.syn.push(y.id); }
   w.tonnenFaktor = Math.max(DECKEL.tonnenFaktor, Math.round(w.tonnenFaktor * 1000) / 1000);
   w.liftMinus = Math.min(DECKEL.liftMinus, w.liftMinus);
   w.lueckeWoche = Math.min(DECKEL.lueckeWoche, w.lueckeWoche);
@@ -241,6 +241,9 @@ export function sperre(knotenId, haben = [], liste = BASIS, verfuegbar = 0) {
   if (verfuegbar < (i.k.kosten || 1)) return 'punkte';
   return null;
 }
+
+/** Der gewaehlte Titel als { id, name }, wenn er freigeschaltet ist, sonst null. */
+export const titel = (w, wahl) => (wahl && (w.titelListe || []).find(x => x.id === wahl)) || null;
 
 /** Der Log-Eintrag, der einen Knoten freischaltet. */
 export const eintrag = (knotenId, datum) => ({ date: datum, type: 'talent', knoten: knotenId, finished: new Date().toISOString() });

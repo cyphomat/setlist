@@ -29,10 +29,11 @@ export function zustand(k, ts) {
 
 /**
  * Der ganze Inhalt der Seite. `ts`: { liste, haben, w, pk, frei } aus talentStand (app.js).
- * `c`: { t, lokal, datum, esc, sp, frisch } — `frisch` ist die Kennung des gerade gekauften Knotens.
+ * `c`: { t, lokal, datum, esc, sp, frisch, titelWahl } — `frisch` ist die Kennung des gerade gekauften Knotens,
+ * `titelWahl` die des gewaehlten Titels (nur dieses Geraet kennt sie).
  */
 export function talenteHtml(ts, c) {
-  const { t, lokal, datum, esc, sp, frisch = null } = c;
+  const { t, lokal, datum, esc, sp, frisch = null, titelWahl = null } = c;
   const alle = new Map(ts.liste.flatMap(a => a.knoten.map(k => [k.id, k])));
   const haben = new Map(ts.haben.map(h => [h.id, h]));
   const name = k => esc(lokal(k.name, sp));
@@ -87,11 +88,17 @@ export function talenteHtml(ts, c) {
     </div>`;
   };
   const letzte = ts.pk.liste.slice(-5).reverse();
+  const wahl = (ts.w.titelListe || []).length
+    ? `<label class="tal-titel"><span>${esc(t('tal.titelWahl'))}</span><select data-titel aria-label="${esc(t('tal.titelWahl'))}">
+        <option value="">${esc(t('tal.ohneTitel'))}</option>
+        ${ts.w.titelListe.map(x => `<option value="${esc(x.id)}"${x.id === titelWahl ? ' selected' : ''}>${esc(lokal(x.name, sp))}</option>`).join('')}
+      </select></label>` : '';
 
   return `<div class="card talente">
     <div class="tal-zeile"><span class="tal-punkte"><b>${ts.frei}</b> ${esc(t('tal.frei'))}</span>
       <span class="fine">${esc(t('tal.verdient', { n: ts.pk.gesamt }))}</span></div>
     ${titel.length ? `<p class="fine">${esc(t('tal.titelZeile', { liste: titel.join(' · ') }))}</p>` : ''}
+    ${wahl}
     <p class="fine">${esc(t('tal.fine'))}</p>
     <details class="tal-quellen"><summary>${esc(t('tal.quellen'))}</summary>
       ${q.length ? `<ul>${q.map(x => `<li><span>${esc(t(`tal.q.${x.art}`))} · ${x.n}×</span><span>+${x.punkte}</span></li>`).join('')}</ul>` : `<p class="fine">${esc(t('tal.keineQuelle'))}</p>`}
