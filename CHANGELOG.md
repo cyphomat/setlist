@@ -10,6 +10,11 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.25
+
+### Neu
+- **Hantelscheiben: Belohnungen für Scheiben laden.** Eine dritte Sammlung am Merch-Stand neben Saiten und Postern: sieben Scheiben (1,25 bis 25 kg) in der Farbe und Größe aus dem Spiel, jede mit eigenem Pixelbild. Sie liegen ab einem Bestwert von 3, 5, 8, 11, 14, 18 und 22 richtigen Aufgaben bereit, vom kleinen zum großen Gewicht. Wie die Poster gehören sie nur dem Gerät; es wird nichts in den Log geschrieben. Schaltet ein neuer Bestwert eine Scheibe frei, meldet das ein Banner.
+
 ## 2026-11-29.24
 
 ### Geändert

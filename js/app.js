@@ -1770,7 +1770,10 @@ function slAbschluss() {
   const { richtig } = sl.stand, alt = slBest();
   if (!SL.istRekord(richtig, alt)) return;
   try { localStorage.setItem(SL_BEST, String(richtig)); } catch { /* ohne Speicher bleibt es beim Spiel */ }
-  banner(tn('sl.rekord', richtig), 'ok');
+  const neue = SM.neueScheiben(alt, richtig);
+  banner(neue.length ? t('sm.neueScheibe', { name: t(`sm.name.${neue[neue.length - 1]}`) }) : tn('sl.rekord', richtig), 'ok');
+  // Wurde am Merch-Stand gespielt, liegt eine neue Scheibe gleich an der Wand
+  if (sammlungLogs && $('merch-sammlung').offsetParent) sammlung(sammlungLogs);
 }
 /** Die Zeit ist um: Knoepfe aus, Ergebnis zeigen. */
 function slAus() {
@@ -8055,11 +8058,11 @@ let sammlungLogs = null;   // fuer das Neuzeichnen der Poster nach einem Spiel
 function sammlung(logs) {
   const box = $('merch-sammlung');
   if (!box) return;
-  const n = SM.SAITEN.length + SM.POSTER.length;
+  const n = SM.SAITEN.length + SM.POSTER.length + SM.SCHEIBEN.length;
   const karte = (x, art, i) => {
     const da = !!x.verdient;
     const stand = t(`sm.stand.${art}`, { ist: x.ist.toLocaleString(locale()), ziel: x.ziel.toLocaleString(locale()) });
-    const wann = art === 'saite' ? t('sm.verdient', { datum: datumLang(x.verdient) }) : t('sm.da');
+    const wann = art === 'saite' ? t('sm.verdient', { datum: datumLang(x.verdient) }) : t(art === 'scheibe' ? 'sm.daScheibe' : 'sm.da');
     return `<div class="bp-karte${da ? '' : ' offen'}">
       <span class="smix" style="--i:${i};--n:${n}" aria-hidden="true"></span>
       <b>${escHtml(t(`sm.name.${x.id}`))}</b>
@@ -8071,6 +8074,8 @@ function sammlung(logs) {
     <div class="bp-wand">${SM.saiten(logs).map((s, i) => karte(s, 'saite', i)).join('')}</div>
     <p class="sm-kopf">${escHtml(t('sm.poster'))}</p>
     <div class="bp-wand">${SM.poster(riffBest()).map((p, i) => karte(p, 'poster', SM.SAITEN.length + i)).join('')}</div>
+    <p class="sm-kopf">${escHtml(t('sm.scheibenKopf'))}</p>
+    <div class="bp-wand">${SM.scheiben(slBest()).map((p, i) => karte(p, 'scheibe', SM.SAITEN.length + SM.POSTER.length + i)).join('')}</div>
     <p class="sm-spielen"><button type="button" id="sm-spielen" class="btn">${escHtml(t('sm.spielen'))}</button> <button type="button" id="sm-scheiben" class="btn">${escHtml(t('sm.scheiben'))}</button></p>
     <p class="fine">${escHtml(t('sm.fine'))}</p>`;
   $('sm-spielen').onclick = riffStart;

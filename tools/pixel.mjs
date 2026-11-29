@@ -40,8 +40,8 @@ import { KANTE as ADV_KANTE, ANZAHL as ADV_ANZAHL, PALETTE as ADV_FARBEN, RASTER
 import { TUEREN as ADV_TUEREN } from '../js/advent.js';
 import { KANTE as ANLASS_KANTE, PALETTE as ANLASS_FARBEN, motivRaster } from './pixel-anlaesse.mjs';
 import { FIGUREN } from '../js/kurs.js';
-import { BILDER_SAITEN as SM_SAITEN, BILDER_POSTER as SM_POSTER, BILD_KANTE as SM_KANTE, POSTER as SM_POSTER_LISTE } from '../js/sammlung.js';
-import { KANTE as SM_PX_KANTE, PALETTE as SM_FARBEN, SAITEN_BILDER as SM_PX_SAITEN, POSTER_BILDER as SM_PX_POSTER, POSTER_IDS as SM_PX_IDS, sammlungRaster } from './pixel-sammlung.mjs';
+import { BILDER_SAITEN as SM_SAITEN, BILDER_POSTER as SM_POSTER, BILDER_SCHEIBEN as SM_SCHEIBEN, BILD_KANTE as SM_KANTE, POSTER as SM_POSTER_LISTE, SCHEIBEN as SM_SCHEIBEN_LISTE } from '../js/sammlung.js';
+import { KANTE as SM_PX_KANTE, PALETTE as SM_FARBEN, SAITEN_BILDER as SM_PX_SAITEN, POSTER_BILDER as SM_PX_POSTER, SCHEIBEN_BILDER as SM_PX_SCHEIBEN, SCHEIBEN_IDS as SM_PX_SCHEIBEN_IDS, POSTER_IDS as SM_PX_IDS, sammlungRaster } from './pixel-sammlung.mjs';
 import { B as KT_B, H as KT_H, LOOK_PALETTEN as KT_LOOKS, paletteFuer as ktPalette, raster as ktRaster } from './pixel-kutte.mjs';
 import { LOOKS as KT_LOOK_IDS } from '../js/kuttenansicht.js';
 import { BACKPATCHES } from '../js/backpatches.js';
@@ -1734,7 +1734,7 @@ function curlsBogen() {
 }
 
 /** Saiten und Poster: sechs plus sechs Bilder, nebeneinander; die Poster in der Reihenfolge von js/sammlung.js. */
-if (SM_KANTE !== SM_PX_KANTE || SM_SAITEN !== SM_PX_SAITEN || SM_POSTER !== SM_PX_POSTER || SM_POSTER_LISTE.map(p => p.id).join() !== SM_PX_IDS.join()) {
+if (SM_KANTE !== SM_PX_KANTE || SM_SAITEN !== SM_PX_SAITEN || SM_POSTER !== SM_PX_POSTER || SM_SCHEIBEN !== SM_PX_SCHEIBEN || SM_POSTER_LISTE.map(p => p.id).join() !== SM_PX_IDS.join() || SM_SCHEIBEN_LISTE.map(s => s.id).join() !== SM_PX_SCHEIBEN_IDS.join()) {
   throw new Error('Saiten/Poster in js/sammlung.js und tools/pixel-sammlung.mjs verschieden');
 }
 function sammlungBogen() {
@@ -1746,7 +1746,7 @@ function sammlungBogen() {
     setze(b, i * SM_KANTE + x, y, rgba(SM_FARBEN[c]));
   })));
   eindeutig(bilder.map((_, i) => { const t = leer(SM_KANTE, SM_KANTE); klebe(t, b, 0, 0, { x: i * SM_KANTE, y: 0, w: SM_KANTE, h: SM_KANTE }); return t; }),
-    bilder.map((_, i) => i < SM_SAITEN ? `Saite ${i + 1}` : `Poster ${SM_PX_IDS[i - SM_SAITEN]}`));
+    bilder.map((_, i) => i < SM_SAITEN ? `Saite ${i + 1}` : i < SM_SAITEN + SM_POSTER ? `Poster ${SM_PX_IDS[i - SM_SAITEN]}` : `Scheibe ${SM_PX_SCHEIBEN_IDS[i - SM_SAITEN - SM_POSTER]}`));
   return b;
 }
 
@@ -1849,7 +1849,7 @@ console.log(`assets/pixel/embleme.png    ${NOMEN.length} × 20×20, alle verschi
 console.log(`assets/pixel/anlaesse.png  ${ANLASS_MOTIVE.length} × 2 × ${ANLASS_KANTE}×${ANLASS_KANTE}`);
 console.log(`assets/pixel/advent.png   ${ADV_ANZAHL} × ${ADV_KANTE}×${ADV_KANTE}, alle verschieden`);
 console.log(`assets/pixel/curls.png     ${CU_MAEHNE} Maehnen + ${CU_FEUERZEUG} Flammen × ${CU_KANTE}×${CU_KANTE}`);
-console.log(`assets/pixel/sammlung.png  ${SM_SAITEN} Saiten + ${SM_POSTER} Poster × ${SM_KANTE}×${SM_KANTE}, alle verschieden`);
+console.log(`assets/pixel/sammlung.png  ${SM_SAITEN} Saiten + ${SM_POSTER} Poster + ${SM_SCHEIBEN} Scheiben × ${SM_KANTE}×${SM_KANTE}, alle verschieden`);
 console.log(`assets/pixel/kutte.png         ${KT_LOOK_IDS.length} Looks × 2 × ${KT_B}×${KT_H} (vorne, hinten)`);
 console.log(`assets/pixel/backpatches.png ${BACKPATCHES.length} × ${BP_KANTE}×${BP_KANTE}, alle verschieden`);
 console.log(`assets/pixel/platten.png    ${PLATTEN.length + KUGEL_PLATTEN.length} × ${AWARD_W}×${AWARD_H}`);

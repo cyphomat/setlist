@@ -3,6 +3,7 @@
 // Ein Bogen, 24x24 je Bild, in dieser Reihenfolge:
 //   0-5   Saiten: hohes e, H, G, D, A, tiefes E (duenn und blank bis dick und umsponnen)
 //   6-11  Poster: Garage, Blitz, Totenkopf, Flamme, Arena, Krone
+//   12-18 Hantelscheiben von vorn: 1,25 / 2,5 / 5 / 10 / 15 / 20 / 25 kg, Farbe und Groesse wie im Spiel
 //
 // Gezeichnet wird hier, nicht von Hand im PNG (siehe CLAUDE.md). Die Zahlen
 // stehen auch in js/sammlung.js; tools/pixel.mjs bricht ab, wenn sie
@@ -21,7 +22,8 @@ export const PALETTE = {
   Y: 'f2c14e',
   B: '2f6fa3',
   G: '4a8a4b',
-  V: '7a3b8c'
+  V: '7a3b8c',
+  W: 'f3f3f3'
 };
 
 const leer = '.'.repeat(KANTE);
@@ -164,10 +166,30 @@ function poster(id) {
   return r.map(z => z.join(''));
 }
 
+/* ------------------------------ Hantelscheiben ------------------------------ */
+
+// Von klein nach gross, wie SCHEIBEN in js/sammlung.js: Durchmesser in Pixeln und Farbe wie im Spiel.
+export const SCHEIBEN_IDS = ['sch1_25', 'sch2_5', 'sch5', 'sch10', 'sch15', 'sch20', 'sch25'];
+const SCHEIBEN = [
+  { d: 8, c: 'D' }, { d: 10, c: 'O' }, { d: 13, c: 'W' }, { d: 16, c: 'G' }, { d: 18, c: 'Y' }, { d: 20, c: 'B' }, { d: 22, c: 'R' }
+];
+
+function scheibe({ d, c }) {
+  const r = neu(), mitte = (KANTE - 1) / 2;
+  for (let y = 0; y < KANTE; y++) for (let x = 0; x < KANTE; x++) {
+    const abstand = Math.hypot(x - mitte, y - mitte);
+    if (abstand > d / 2) continue;
+    // Scheibe in ihrer Farbe, bei den grossen eine dunkle Rille nach innen, in der Mitte das Loch fuer die Stange
+    r[y][x] = abstand <= 1.6 ? 'K' : (d >= 13 && Math.abs(abstand - (d / 2 - 2.5)) < 0.6) ? 'K' : c;
+  }
+  return r.map(z => z.join(''));
+}
+
 export const SAITEN_BILDER = SAITEN.length;
 export const POSTER_BILDER = POSTER_IDS.length;
+export const SCHEIBEN_BILDER = SCHEIBEN.length;
 
-/** Alle Bilder des Bogens: erst die Saiten, dann die Poster. */
+/** Alle Bilder des Bogens: erst die Saiten, dann die Poster, dann die Scheiben. */
 export function sammlungRaster() {
-  return [...SAITEN.map(saite), ...POSTER_IDS.map(poster)];
+  return [...SAITEN.map(saite), ...POSTER_IDS.map(poster), ...SCHEIBEN.map(scheibe)];
 }
