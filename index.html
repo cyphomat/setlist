@@ -164,7 +164,7 @@
   </div>
   <div id="rest" class="rest" hidden>
     <button id="rest-minus" class="tick">−30</button>
-    <span class="mitte"><span class="lbl" data-i18n="ses.pause">UMBAUPAUSE</span><span id="rest-time" class="t">90</span><button id="rest-spiel" class="spiel-knopf" data-i18n="riff.knopf">RIFF NACHSPIELEN</button></span>
+    <span class="mitte"><span class="lbl" data-i18n="ses.pause">UMBAUPAUSE</span><span id="rest-time" class="t">90</span><button id="rest-spiel" class="spiel-knopf" data-i18n="spiel.knopf">PAUSENSPIEL</button></span>
     <button id="rest-plus" class="tick">+30</button>
     <button id="rest-skip" data-i18n="ses.weiter">WEITER</button>
     <div id="lager" class="lager" aria-hidden="true" hidden>
@@ -713,6 +713,40 @@
     Repo — dieselbe Wissensschicht wächst mit dir mit, statt sich bei jedem Neuladen zu wiederholen.</p>
   </div>
 </section>
+
+<dialog id="spiel-wahl" aria-labelledby="spiel-wahl-titel">
+  <p id="spiel-wahl-titel" class="riff-titel" data-i18n="spiel.wahl.titel">Pausenspiel</p>
+  <div class="spiel-wahl-knoepfe">
+    <button id="wahl-riff" class="btn" type="button" data-i18n="spiel.wahl.riff">Riff nachspielen · mit Ton</button>
+    <button id="wahl-scheiben" class="btn" type="button" data-i18n="spiel.wahl.scheiben">Scheiben laden · still</button>
+    <button id="wahl-zu" class="btn ghost" type="button" data-i18n="riff.zu">Schließen</button>
+  </div>
+</dialog>
+
+<dialog id="sl-dialog" aria-labelledby="sl-titel">
+  <p id="sl-titel" class="riff-titel" data-i18n="sl.titel">Scheiben laden</p>
+  <p class="riff-zeile"><span id="sl-richtig">0</span> <span class="fine" id="sl-best"></span></p>
+  <p class="sl-ziel"><span id="sl-ziel"></span><span class="sl-rest" id="sl-rest"></span></p>
+  <div class="sl-zeit" aria-hidden="true"><i id="sl-balken"></i></div>
+  <div class="sl-stange" aria-hidden="true"><span class="sl-stab"></span><span class="sl-platten" id="sl-platten"></span></div>
+  <p class="fine" id="sl-ist"></p>
+  <div class="sl-knoepfe">
+    <button type="button" class="sl-knopf sl-k25" data-kg="25">25</button>
+    <button type="button" class="sl-knopf sl-k20" data-kg="20">20</button>
+    <button type="button" class="sl-knopf sl-k15" data-kg="15">15</button>
+    <button type="button" class="sl-knopf sl-k10" data-kg="10">10</button>
+    <button type="button" class="sl-knopf sl-k5" data-kg="5">5</button>
+    <button type="button" class="sl-knopf sl-k2_5" data-kg="2.5">2,5</button>
+    <button type="button" class="sl-knopf sl-k1_25" data-kg="1.25">1,25</button>
+  </div>
+  <p id="sl-status" class="riff-status" aria-live="polite">&nbsp;</p>
+  <div class="sl-aktionen">
+    <button id="sl-zurueck" class="btn ghost" type="button" data-i18n="sl.zurueck">Zurück</button>
+    <button id="sl-nochmal" class="btn" type="button" data-i18n="riff.nochmal" hidden>Nochmal</button>
+    <button id="sl-zu" class="btn ghost" type="button" data-i18n="riff.zu">Schließen</button>
+  </div>
+  <p class="fine" data-i18n="sl.hinweis">Lade die Stange auf das Zielgewicht.</p>
+</dialog>
 
 <dialog id="riff-dialog" aria-labelledby="riff-titel">
   <p id="riff-titel" class="riff-titel" data-i18n="riff.titel">Riff nachspielen</p>

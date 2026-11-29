@@ -10,6 +10,12 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.22
+
+### Neu
+- **Scheiben laden: ein stilles Zweitspiel.** Oben steht ein Zielgewicht, die Stange wiegt 20 kg. Du tippst Scheiben (25 bis 1,25 kg) auf eine Seite, die andere zählt mit; stimmt das Gewicht, kommt sofort die nächste Aufgabe, und die Aufgaben werden schwerer (bis zu sechs Scheiben je Seite). Zu viel aufgeladen kostet 5 Sekunden und zeigt die richtige Beladung. Eine Runde dauert 60 Sekunden gegen die Wanduhr, gezählt werden die richtigen Aufgaben. Kein Ton, keine Vibration, kein Audiokontext. Die Rechnung nutzt den Plattenrechner der Einheit. Der Bestwert liegt nur auf dem Gerät; ein Sammelstück gibt es dafür nicht.
+- **Pausenspiel mit Auswahl.** Der Knopf in der Pausenleiste öffnet jetzt eine kleine Auswahl: Riff nachspielen (mit Ton) oder Scheiben laden (still). Am Merch-Stand stehen beide Spiele nebeneinander.
+
 ## 2026-11-29.21
 
 ### Geändert
