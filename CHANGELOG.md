@@ -10,6 +10,12 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.21
+
+### Geändert
+- **Riff nachspielen klingt jetzt nach Gitarre.** Jede Saite ist ein verzerrter Power-Chord in echter Lage (E2 bis e4), aus Web Audio nachgebaut nach dem Zugabe-Knopf von Roadie: drei verstimmte Sägezähne, harte Verzerrung, Hoch- und Tiefpass. Bei einem neuen Bestwert spielt eines von sieben Riffen als Belohnung, mit Kick und Snare; welches, folgt aus dem Bestwert.
+- **Der Stumm-Schalter am iPhone schaltet das Spiel nicht mehr ab.** Solange *Ton: an* steht, läuft der Ton des Spiels über die Audio-Sitzung `playback` und wird danach zurückgestellt. Die Signaltöne im Training bleiben unberührt: Sie mischen sich neben Musik und folgen dem Stumm-Schalter. Das setzt Safari ab iOS 16.4 voraus; ohne diese Schnittstelle bleibt alles wie bisher.
+
 ## 2026-11-29.20
 
 ### Geändert
