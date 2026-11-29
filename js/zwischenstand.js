@@ -11,6 +11,8 @@
 //
 // Reine Funktionen und ein Speicher mit Schutz, kein Zugriff auf die Daten.
 
+import { BEWERTUNGEN, WOCHEN, PRO_WOCHE } from './kurs.js';
+
 export const SCHLUESSEL = 'setlist.einheit';
 export const VERSION = 1;
 export const MAX_ALTER_H = 18;
@@ -117,4 +119,74 @@ export function lade(jetzt = new Date()) {
 
 export function loesche() {
   try { localStorage.removeItem(SCHLUESSEL); } catch { /* ohne Speicher gibt es nichts zu loeschen */ }
+}
+
+// ----- Weitere Einheiten: je Art ein eigener Stand (Kettlebell-Kurs; die anderen folgen) -----
+//
+// Das Krafttraining (oben) hat seinen eigenen Schluessel. Jede weitere Art liegt unter `setlist.einheit.<art>`
+// in einer Huelle { v, art, gespeichert, daten }; `daten` pruefen die Pruefer unten, jeder mit festen Grenzen.
+// Der Kurs wird nach Schritt gesichert: Gesichert sind Wochen und Tag der Einheit, der Schritt, die Zeit, die
+// Kugeln und die Bewertung. Den Ablauf rechnet die App beim Fortsetzen neu; passt die Einheit nicht mehr, wird
+// der Stand verworfen. Der laufende Schritt beginnt beim Fortsetzen von vorn.
+
+export const ARTEN = ['kurs'];
+const schluesselArt = art => `${SCHLUESSEL}.${art}`;
+
+const objekt = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const schluessel = (o, max, wert) => objekt(o) && Object.keys(o).length <= max &&
+  Object.entries(o).every(([k, v]) => k.length > 0 && k.length <= 60 && wert(v));
+
+/** Die Daten eines Kurs-Standes: phase 'lauf' oder 'ende'. */
+export function pruefeKurs(d) {
+  if (!objekt(d)) return false;
+  if (d.phase !== 'lauf' && d.phase !== 'ende') return false;
+  if (!Number.isInteger(d.woche) || d.woche < 1 || d.woche > WOCHEN) return false;
+  if (typeof d.tag !== 'string' || !/^[A-Z]$/.test(d.tag) || d.tag.charCodeAt(0) - 64 > PRO_WOCHE) return false;   // der Tag ist ein Buchstabe: A, B, C
+  if (!Number.isInteger(d.schritte) || d.schritte < 1 || d.schritte > 500) return false;
+  if (!Number.isInteger(d.index) || d.index < 0 || d.index > d.schritte) return false;
+  if (!Number.isInteger(d.gesamt) || d.gesamt < 0 || d.gesamt > 4 * 3600) return false;
+  if (d.radWahl !== null && typeof d.radWahl !== 'boolean') return false;
+  if (typeof d.geschafft !== 'boolean') return false;
+  if (!schluessel(d.kugeln, 20, v => zahl(v, 0, 300))) return false;
+  if (!schluessel(d.bew, 20, v => BEWERTUNGEN.includes(v))) return false;
+  return true;
+}
+
+const PRUEFER = { kurs: pruefeKurs };
+
+/** Prueft die Huelle einer Art: { ok: true, stand } oder { ok: false, grund } mit grund 'form' | 'version' | 'alt'. */
+export function pruefeArt(art, roh, jetzt = new Date()) {
+  if (!ARTEN.includes(art) || !objekt(roh)) return { ok: false, grund: 'form' };
+  if (roh.v !== VERSION) return { ok: false, grund: 'version' };
+  if (roh.art !== art || !iso(roh.gespeichert)) return { ok: false, grund: 'form' };
+  if (jetzt - Date.parse(roh.gespeichert) > MAX_ALTER_H * 3600000 || Date.parse(roh.gespeichert) - jetzt > 3600000) return { ok: false, grund: 'alt' };
+  if (!PRUEFER[art](roh.daten)) return { ok: false, grund: 'form' };
+  return { ok: true, stand: roh };
+}
+
+/** Den Stand einer Art sichern. Gibt zurueck, ob es geklappt hat. */
+export function sichereArt(art, daten, jetzt = new Date()) {
+  if (!ARTEN.includes(art) || !PRUEFER[art](daten)) return false;
+  try {
+    const t = JSON.stringify({ v: VERSION, art, gespeichert: jetzt.toISOString(), daten });
+    if (t.length > MAX_ZEICHEN) return false;
+    localStorage.setItem(schluesselArt(art), t);
+    return true;
+  } catch { return false; }
+}
+
+/** Liest und prueft den Stand einer Art; 'leer', wenn nichts da ist. Verworfenes wird geloescht. */
+export function ladeArt(art, jetzt = new Date()) {
+  let t = null;
+  try { t = localStorage.getItem(schluesselArt(art)); } catch { return { ok: false, grund: 'leer' }; }
+  if (t === null) return { ok: false, grund: 'leer' };
+  let roh = null;
+  try { roh = JSON.parse(t); } catch { roh = null; }
+  const r = pruefeArt(art, roh, jetzt);
+  if (!r.ok) loescheArt(art);
+  return r;
+}
+
+export function loescheArt(art) {
+  try { localStorage.removeItem(schluesselArt(art)); } catch { /* ohne Speicher gibt es nichts zu loeschen */ }
 }

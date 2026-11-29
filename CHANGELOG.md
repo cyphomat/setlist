@@ -10,6 +10,18 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.12
+
+### Neu
+- **Der Kettlebell-Kurs überlebt einen Absturz.** Wie beim Krafttraining (2026-11-29.10), jetzt für den Kurs: Der Stand wird nach jedem Schritt, bei jeder Bewertung und beim Verbergen
+  der Seite gesichert (Woche und Tag der Einheit, Schritt, Zeit, Kugeln, Bewertung, „geschafft“). Auf Heute steht dann eine zweite Karte „Unfertige Einheit“
+  („Kettlebell-Kurs · Woche 3, Tag B · Schritt 7 von 24“, oder „fertig, noch bewerten und speichern“) mit **Fortsetzen** und **Verwerfen**. Fortsetzen beginnt den laufenden
+  Schritt von vorn; ist der Kurs schon zu Ende, kommt die Bewertung zurück. Der Stand liegt nur auf dem Gerät, verschwindet mit „Speichern“ und „Abbrechen“, verfällt nach 18 Stunden und
+  wird verworfen, wenn er nicht mehr zur geplanten Einheit passt.
+- Noch ohne Schutz: Jam, Unplugged, Mobility-Kurs, Mosh Pit, Curls und Max-Out.
+
+---
+
 ## 2026-11-29.11
 
 ### Geändert
