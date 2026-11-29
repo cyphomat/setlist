@@ -10,6 +10,11 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.17
+
+### Neu
+- **„Jetzt spielen“ am Merch-Stand.** Unter den Postern startet ein Knopf *Takt halten* auch ohne Einheit. Das Spiel läuft bis *Schließen*; ein neues Poster hängt danach gleich an der Wand.
+
 ## 2026-11-29.16
 
 ### Neu

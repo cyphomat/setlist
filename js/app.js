@@ -1604,6 +1604,8 @@ function taktBeenden() {
     banner(neue.length ? t('sm.neuesPoster', { name: t(`sm.name.${neue[neue.length - 1]}`) }) : t('takt.rekord', { n: punkte }), 'ok');
   }
   if ($('takt-dialog').open) $('takt-dialog').close();
+  // Wurde am Merch-Stand gespielt, haengt ein neues Poster gleich an der Wand
+  if (sammlungLogs && $('merch-sammlung').offsetParent) sammlung(sammlungLogs);
 }
 $('rest-spiel').onclick = taktStart;
 $('takt-zu').onclick = taktBeenden;
@@ -7850,6 +7852,7 @@ function kutteMini(liste, bpListe, rang, looks = ['denim'], titel = '') {
 }
 
 /** Saiten (aus dem Log) und Poster (aus dem Bestwert dieses Geraets), js/sammlung.js. */
+let sammlungLogs = null;   // fuer das Neuzeichnen der Poster nach einem Spiel
 function sammlung(logs) {
   const box = $('merch-sammlung');
   if (!box) return;
@@ -7869,7 +7872,10 @@ function sammlung(logs) {
     <div class="bp-wand">${SM.saiten(logs).map((s, i) => karte(s, 'saite', i)).join('')}</div>
     <p class="sm-kopf">${escHtml(t('sm.poster'))}</p>
     <div class="bp-wand">${SM.poster(taktBest()).map((p, i) => karte(p, 'poster', SM.SAITEN.length + i)).join('')}</div>
+    <p><button type="button" id="sm-spielen" class="btn">${escHtml(t('sm.spielen'))}</button></p>
     <p class="fine">${escHtml(t('sm.fine'))}</p>`;
+  $('sm-spielen').onclick = taktStart;
+  sammlungLogs = logs;
 }
 
 const BP_KEY = 'setlist.rueckenpatch';
