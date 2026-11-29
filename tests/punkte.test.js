@@ -83,4 +83,41 @@ eq('Vorlauf: der letzte Oktobertag zaehlt mit', Q.stand(regel('tage', 1), [kraft
 eq('Vorlauf: ohne das Talent nicht', Q.stand(regel('tage', 1), [kraft('2026-10-31')], m).ist, 0);
 eq('Vorlauf: nur der eine Tag davor', Q.stand(regel('tage', 1), [kraft('2026-10-30')], m, { vortag: true }).ist, 0);
 
+print('\n--- Aufnaeher-Leitern ---');
+{
+  const a = (id, gruppe, verdient) => ({ id, gruppe, verdient });
+  const voll = [a('s-4', 'serie', '2026-03-01'), a('s-12', 'serie', '2026-05-10'), a('s-26', 'serie', '2026-08-02')];
+  eq('eine komplette Leiter', PK.leitern(voll).length, 1);
+  eq('Tag des letzten Aufnaehers', PK.leitern(voll)[0].datum, '2026-08-02');
+  eq('Gruppe genannt', PK.leitern(voll)[0].gruppe, 'serie');
+  eq('fehlt eine Stufe: keine Leiter', PK.leitern([...voll.slice(0, 2), a('s-26', 'serie', null)]).length, 0);
+  eq('zwei Aufnaeher sind noch keine Leiter', PK.leitern(voll.slice(0, 2)).length, 0);
+  eq('einzelne Aufnaeher zaehlen nicht', PK.leitern([a('x', 'club', '2026-01-01')]).length, 0);
+  eq('Mindestgroesse', PK.LEITER_MIN, 3);
+  eq('zwei Leitern, nach Tag sortiert', PK.leitern([...voll, a('t-1', 'tour', '2026-01-01'), a('t-3', 'tour', '2026-01-02'), a('t-6', 'tour', '2026-01-03')]).map(l => l.gruppe).join(), 'tour,serie');
+  eq('ohne Liste nichts', PK.leitern([]).length, 0);
+  eq('kaputte Eintraege stoeren nicht', PK.leitern([null, {}, a('x', null, '2026-01-01'), ...voll]).length, 1);
+  const kopie = JSON.stringify(voll); PK.leitern(voll);
+  eq('die Liste bleibt unveraendert', JSON.stringify(voll), kopie);
+  const mit = PK.punkte([kraft('2026-11-02')], new Date('2026-11-29T12:00:00'), {}, { aufnaeher: voll });
+  ok('die Leiter steht in der Punkteliste', mit.liste.some(p => p.art === 'leiter' && p.ref === 'serie' && p.punkte === PK.PUNKTE_LEITER));
+  const ohne = PK.punkte([kraft('2026-11-02')], new Date('2026-11-29T12:00:00'), {});
+  eq('ohne Aufnaeher-Liste wie bisher', ohne.liste.filter(p => p.art === 'leiter').length, 0);
+  eq('die Leiter bringt genau einen Punkt mehr', mit.gesamt - ohne.gesamt, PK.PUNKTE_LEITER);
+}
+
+print('\n--- Ganzer Drop ---');
+{
+  const st = (plektren, zugabeDa = false) => ({ plektren, zugabeDa });
+  const p = (id, verdient) => ({ id, verdient });
+  const alle = st([p('a', '2026-11-03'), p('b', '2026-11-20'), p('c', '2026-11-11')]);
+  eq('alle verdient: Tag des letzten', PK.dropKomplett({}, alle), '2026-11-20');
+  eq('eines fehlt', PK.dropKomplett({}, st([p('a', '2026-11-03'), p('b', null)])), null);
+  eq('mit Zugabe, aber ohne sie da: nicht ganz', PK.dropKomplett({ zugabe: {} }, alle), null);
+  eq('mit Zugabe, und sie ist da', PK.dropKomplett({ zugabe: {} }, st([p('a', '2026-11-03'), p('z', '2026-11-05')], true)), '2026-11-05');
+  eq('leerer Drop zaehlt nicht', PK.dropKomplett({}, st([])), null);
+  eq('ohne Stand nichts', PK.dropKomplett({}, null), null);
+  eq('zwei Punkte', PK.PUNKTE_DROP, 2);
+}
+
 print(`\n========== Gesamt: ${pass} bestanden, ${fail} fehlgeschlagen ==========\n`);

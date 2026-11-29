@@ -1728,6 +1728,8 @@ button.tstop:hover .szene{border-color:var(--muted)}
 /* Talente: Aeste als Spalten, ein Pfad aus Knoten, Weggabelung und Meister (js/talentansicht.js) */
 .talente ul{list-style:none;margin:8px 0 0;padding:0}
 .talente li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid var(--line);font-size:0.875rem}
+.tal-titel{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 4px;font-size:0.875rem;color:var(--muted)}
+.tal-titel select{max-width:100%;min-width:0}
 .tal-quellen summary{cursor:pointer;color:var(--akzent);margin-top:8px;font-size:0.875rem}
 .tal-baum{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));margin:6px 0 14px}
 .tal-astbox{min-width:0}

@@ -64,4 +64,16 @@ const keys = ['tal.astStand', 'tal.wahlKopf', 'tal.quellen', 'tal.keineQuelle', 
 ok('alle Schluessel deutsch und englisch', keys.every(x => TEXTE.de[x] && TEXTE.en[x]));
 ok('gleiche Platzhalter', keys.every(x => (TEXTE.de[x].match(/\{\w+\}/g) || []).sort().join() === (TEXTE.en[x].match(/\{\w+\}/g) || []).sort().join()));
 
+print('\n--- Titelwahl ---');
+{
+  const mit = V.talenteHtml(stand(['kraft-1', 'kraft-2', 'kraft-3', 'kraft-g1', 'kraft-m'], 0, pk), c({ titelWahl: 'kraft-m' }));
+  ok('Auswahl ist da', /<select data-titel/.test(mit));
+  ok('"ohne Titel" ist die erste Option', /<option value="">ohne Titel<\/option>/.test(mit));
+  ok('der gewaehlte Titel ist markiert', /<option value="kraft-m" selected>Eisenmeister<\/option>/.test(mit));
+  ok('ohne Wahl nichts markiert', !/selected/.test(V.talenteHtml(stand(['kraft-1'], 0, pk), c())));
+  ok('ohne Titel keine Auswahl', !/data-titel/.test(V.talenteHtml(stand([], 0, pk), c())));
+  ok('kein rohes HTML aus Titeln', !V.talenteHtml(stand(['kraft-1'], 0, pk), c({ lokal: () => '<i>x</i>' })).includes('<i>x</i>'));
+  ok('neue Texte zweisprachig', ['tal.titelWahl', 'tal.ohneTitel', 'tal.q.drop', 'tal.q.leiter'].every(x => TEXTE.de[x] && TEXTE.en[x]));
+}
+
 print(`\n========== Gesamt: ${pass} bestanden, ${fail} fehlgeschlagen ==========\n`);
