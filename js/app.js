@@ -1607,12 +1607,26 @@ function riffAnzeige() {
 }
 const riffTasten = () => [...$('riff-dialog').querySelectorAll('.riff-saite')];
 function riffLeuchten(i, an) { riffTasten()[i].classList.toggle('an', an); }
+/** Fortschritt als Punkte: so viele Punkte wie die Folge lang ist, `fertig` davon hell. */
+function riffPunkte(fertig) {
+  if (!riff) return;
+  $('riff-punkte').hidden = false; $('riff-ok').hidden = true; $('riff-x').hidden = true;
+  $('riff-punkte').innerHTML = riff.stand.folge.map((_, i) => `<i class="riff-pt${i < fertig ? ' an' : ''}"></i>`).join('');
+}
+/** Statt der Punkte ein Zeichen: 'ok' nach der Folge, 'x' nach dem Fehler. */
+function riffZeichen(art) {
+  $('riff-punkte').hidden = true; $('riff-ok').hidden = art !== 'ok'; $('riff-x').hidden = art !== 'x';
+}
+const riffOkKlang = () => riffSpiele((ac, st) => { GK.note(ac, st, 164.81, 0.14); GK.note(ac, st, 246.94, 0.32, ac.currentTime + 0.14); });
+const riffPatzerKlang = () => riffSpiele((ac, st) => GK.note(ac, st, 82.41, 0.5));
+const RIFF_PAUSE_MS = 1400;   // nach einer geschafften Folge stehen bleiben, bevor die naechste vorgespielt wird
 /** Die Folge vorspielen: Saite fuer Saite leuchten und klingen, dann ist das Nachspielen dran. */
 function riffVorspielen() {
   if (!riff) return;
   riff.hoeren = true;
   $('riff-status').textContent = t('riff.zuhoeren');
   riffTasten().forEach(b => { b.disabled = true; });
+  riffPunkte(0);
   const folge = riff.stand.folge, schritt = RS.schrittMs(folge.length);
   let k = 0;
   const weiter = () => {
@@ -1621,10 +1635,11 @@ function riffVorspielen() {
       riff.hoeren = false;
       $('riff-status').textContent = t('riff.dran');
       riffTasten().forEach(b => { b.disabled = false; });
+      riffPunkte(0);   // jetzt fuellt dein Nachspielen die Punkte
       return;
     }
     const s = folge[k++];
-    riffLeuchten(s, true); riffKlang(s, Math.round(schritt * 0.8));
+    riffLeuchten(s, true); riffKlang(s, Math.round(schritt * 0.8)); riffPunkte(k);
     riff.timer = setTimeout(() => { riffLeuchten(s, false); riff.timer = setTimeout(weiter, schritt * 0.25); }, schritt * 0.75);
   };
   riff.timer = setTimeout(weiter, 500);
@@ -1633,6 +1648,7 @@ function riffStart() {
   clearTimeout(riff && riff.timer);
   riff = { stand: RS.neu(), timer: 0, hoeren: true };
   $('riff-nochmal').hidden = true;
+  riffTasten().forEach(b => b.classList.remove('falsch', 'soll'));
   riffAnzeige(); riffTonZeigen();
   // Audio-Sitzung und Kontext in der Geste anlegen: der Stumm-Schalter am iPhone soll das Spiel nicht abschalten
   GK.wiedergabeModus(riffTonAn());
@@ -1685,18 +1701,24 @@ $('riff-dialog').querySelectorAll('.riff-saite').forEach(b => {
     const r = RS.tipp(riff.stand, s);
     if (!r.ereignis) return;
     riff.stand = r.stand;
-    riffKlang(s, 260);
-    riffLeuchten(s, true); setTimeout(() => riffLeuchten(s, false), 180);
+    if (r.ereignis !== 'falsch') { riffKlang(s, 260); riffLeuchten(s, true); setTimeout(() => riffLeuchten(s, false), 180); }
+    if (r.ereignis === 'richtig') riffPunkte(r.stand.pos);
     if (r.ereignis === 'falsch') {
+      // Die getippte Saite rot, die richtige gruen: so sieht man, wo es hakte
+      riffTasten()[s].classList.add('falsch');
+      riffTasten()[r.stand.folge[r.stand.pos]].classList.add('soll');
+      riffZeichen('x'); riffPatzerKlang();
       $('riff-status').textContent = t('riff.aus');
       riffTasten().forEach(x => { x.disabled = true; });
       riffAbschluss();   // Bestwert sofort sichern; "Nochmal" oder Schliessen folgen
       $('riff-nochmal').hidden = false;
     } else if (r.ereignis === 'runde') {
       riffAnzeige();
+      riffZeichen('ok'); riffOkKlang();
       $('riff-status').textContent = t('riff.fertig');
       riff.hoeren = true;
-      riff.timer = setTimeout(riffVorspielen, 900);
+      riffTasten().forEach(x => { x.disabled = true; });
+      riff.timer = setTimeout(riffVorspielen, RIFF_PAUSE_MS);
     }
   });
 });
