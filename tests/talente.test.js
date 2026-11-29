@@ -64,7 +64,7 @@ const w0 = T.wirkungen([], liste);
 ok('ohne Talente nichts', w0.tonnenFaktor === 1 && w0.liftMinus === 0 && !w0.kugelDoppelt && !w0.mobilitaetZaehlt && !w0.mobilitaetWoche && w0.lueckeWoche === 0 && !w0.vortag && w0.titel.length === 0);
 const hab = ids => T.besitz(ids.map((id, i) => eintrag(id, `2026-11-${20 + i}`)), alle);
 eq('Schwere Haende: Faktor 0,9', T.wirkungen(hab(['kraft-1', 'kraft-2']), alle).tonnenFaktor, 0.9);
-eq('Faktoren multiplizieren', T.wirkungen(hab(['kraft-1', 'kraft-2', 'kugel-1', 'kugel-2', 'kugel-3']), alle).tonnenFaktor, 0.855);
+eq('Faktoren multiplizieren (0,9 x 0,95 x 0,95 der Synergie)', T.wirkungen(hab(['kraft-1', 'kraft-2', 'kugel-1', 'kugel-2', 'kugel-3']), alle).tonnenFaktor, 0.812);
 eq('Eisenherz: 2,5 kg', T.wirkungen(hab(['kraft-1', 'kraft-2', 'kraft-3']), alle).liftMinus, 2.5);
 eq('Luecken addieren sich', T.wirkungen(hab(['disziplin-1', 'disziplin-2', 'disziplin-3', 'disziplin-4']), alle).lueckeWoche, 2);
 eq('Mobility zaehlt', T.wirkungen(hab(['beweglich-1', 'beweglich-2']), alle).mobilitaetZaehlt, true);
@@ -103,5 +103,73 @@ const vorher = P.initialState(cfg);
 const nachher = P.applyLog(vorher, cfg, { date: '2026-11-22', type: 'talent', knoten: 'kraft-1' });
 eq('applyLog aendert die Historie nicht', (nachher.history || []).length, (vorher.history || []).length);
 eq('und nicht den naechsten Tag A/B', nachher.next, vorher.next);
+
+print('\n--- Weggabelung, Meister, Krone ---');
+{
+  const ast = id => liste.find(a => a.id === id);
+  const ids = a => a.knoten.map(k => k.id);
+  ok('jeder Basis-Ast hat zwei Wege und einen Meister', T.BASIS.every(a => a.knoten.filter(k => k.wahl).length === 2 && a.knoten.filter(k => k.meister).length === 1));
+  ok('die Krone steht am Ende jedes Astes', liste.filter(a => T.BASIS.some(b => b.id === a.id)).every(a => { const i = a.knoten.findIndex(k => k.wahl || k.meister); return a.knoten.slice(i).every(k => k.wahl || k.meister); }));
+  ok('der Winter hat keine Krone', !ast('winter') || ast('winter').knoten.every(k => !k.wahl && !k.meister));
+  eq('Kraft: Gabel haengt am letzten Basis-Knoten', ast('kraft').knoten.find(k => k.id === 'kraft-g1').braucht, 'kraft-3');
+  ok('der Meister braucht einen der beiden Wege', JSON.stringify(ast('kraft').knoten.find(k => k.id === 'kraft-m').braucht) === JSON.stringify(['kraft-g1', 'kraft-g2']));
+  ok('die Basis besteht die Pruefung mit Krone', T.pruefeAeste(T.BASIS).length === 0, T.pruefeAeste(T.BASIS).join('; '));
+  ok('Kosten steigen im Ast, auch mit Gabel und Meister', liste.every(a => a.knoten.every((k, i) => !i || (k.kosten || 1) >= (a.knoten[i - 1].kosten || 1))));
+  ok('Kennungen bleiben eindeutig', new Set(liste.flatMap(ids)).size === liste.flatMap(ids).length);
+  ok('alle Kronen-Texte zweisprachig', T.BASIS.flatMap(a => a.knoten).filter(k => k.wahl || k.meister).every(k => k.name.de && k.name.en && k.text.de && k.text.en));
+
+  const hab = (...ks) => T.besitz(ks.map((id, i) => eintrag(id, `2026-1${Math.floor(i / 9)}-${String(10 + (i % 9)).padStart(2, '0')}`)), liste);
+  const basis = ['kraft-1', 'kraft-2', 'kraft-3'];
+  eq('Gabel gesperrt ohne den letzten Basis-Knoten', T.sperre('kraft-g1', hab('kraft-1', 'kraft-2'), liste, 99), 'braucht');
+  eq('Gabel frei mit allen Basis-Knoten', T.sperre('kraft-g1', hab(...basis), liste, 99), null);
+  eq('Gabel braucht Punkte', T.sperre('kraft-g1', hab(...basis), liste, 3), 'punkte');
+  eq('Meister gesperrt vor der Gabel', T.sperre('kraft-m', hab(...basis), liste, 99), 'braucht');
+  eq('Meister frei nach dem ersten Weg', T.sperre('kraft-m', hab(...basis, 'kraft-g1'), liste, 99), null);
+  eq('Meister frei nach dem zweiten Weg', T.sperre('kraft-m', hab(...basis, 'kraft-g2'), liste, 99), null);
+  eq('der andere Weg ist zu', T.sperre('kraft-g2', hab(...basis, 'kraft-g1'), liste, 99), 'weg');
+  eq('ein Weg in einem anderen Ast bleibt frei', T.sperre('kugel-g1', hab(...basis, 'kraft-g1', 'kugel-1', 'kugel-2'), liste, 99), null);
+  eq('gekaufter Knoten: da', T.sperre('kraft-g1', hab(...basis, 'kraft-g1'), liste, 99), 'da');
+  ok('im Log zaehlt nur der erste Weg', !hab(...basis, 'kraft-g1', 'kraft-g2').some(h => h.id === 'kraft-g2'));
+  ok('Meister ohne Weg im Log wird nicht gezaehlt', !hab(...basis, 'kraft-m').some(h => h.id === 'kraft-m'));
+  eq('Stand je Ast: von zwei Wegen zaehlt einer', T.stufen([], liste).find(x => x.id === 'kraft').gesamt, 5);
+  eq('Kugel: zwei Basis, ein Weg, ein Meister (ohne Drop)', T.stufen([], T.aeste([])).find(x => x.id === 'kugel').gesamt, 4);
+
+  // Ein Drop schiebt sich vor die Krone, die Kette der Basis bleibt
+  const drop = [{ datum: '2026-12-01', aeste: [{ id: 'kraft', knoten: [{ id: 'kraft-x', kosten: 3, name: { de: 'x', en: 'x' }, text: { de: 'x', en: 'x' }, wirkung: { typ: 'titel' } }] }] }];
+  const mit = T.aeste(drop), k = mit.find(a => a.id === 'kraft').knoten.map(x => x.id);
+  eq('Drop-Knoten steht vor der Gabel', k.indexOf('kraft-x') < k.indexOf('kraft-g1'), true);
+  eq('der Drop-Knoten braucht den letzten Basis-Knoten', mit.find(a => a.id === 'kraft').knoten.find(x => x.id === 'kraft-x').braucht, 'kraft-3');
+  eq('die Gabel braucht weiter nur den Basis-Knoten', mit.find(a => a.id === 'kraft').knoten.find(x => x.id === 'kraft-g1').braucht, 'kraft-3');
+  const alt = T.besitz([...basis, 'kraft-g1', 'kraft-m'].map((id, i) => eintrag(id, `2026-11-${10 + i}`)), liste);
+  const neu = T.besitz([...basis, 'kraft-g1', 'kraft-m'].map((id, i) => eintrag(id, `2026-11-${10 + i}`)), mit);
+  eq('ein neuer Drop nimmt nichts Gekauftes weg', alt.length, neu.length);
+}
+
+print('\n--- Synergien ---');
+{
+  const hab = (...ks) => T.besitz(ks.map((id, i) => eintrag(id, `2026-11-${10 + i}`)), liste);
+  ok('jede Synergie verbindet zwei verschiedene Aeste', T.SYNERGIEN.every(y => { const a = id => liste.find(x => x.knoten.some(k => k.id === id)).id; return a(y.req[0]) !== a(y.req[1]); }));
+  ok('Synergien haengen nur an Basis-Knoten', T.SYNERGIEN.every(y => y.req.every(id => T.BASIS.some(a => a.knoten.some(k => k.id === id)))));
+  ok('Synergien sind zweisprachig', T.SYNERGIEN.every(y => y.name.de && y.name.en && y.text.de && y.text.en && T.WIRKUNGEN.includes(y.wirkung.typ)));
+  eq('ohne Knoten keine Synergie', T.synergien([]).length, 0);
+  eq('ein Knoten allein reicht nicht', T.synergien(hab('kraft-1', 'kraft-2')).length, 0);
+  eq('Schwerer Schwung: Kraft 2 und Kugel 2', T.synergien(hab('kraft-1', 'kraft-2', 'kugel-1', 'kugel-2')).map(y => y.id).join(), 'syn-schwer');
+  const w = T.wirkungen(hab('kraft-1', 'kraft-2', 'kugel-1', 'kugel-2'), liste);
+  eq('die Synergie wirkt (0,9 x 0,95)', w.tonnenFaktor, 0.855);
+  eq('und steht in der Liste', w.syn.indexOf('syn-schwer') >= 0, true);
+  ok('eine Titel-Synergie gibt einen Titel', T.wirkungen(hab('kugel-1', 'kugel-2', 'beweglich-1', 'beweglich-2'), liste).titel.some(n => n.de === 'Rundumschlag'));
+  eq('Eiserner Wille: 1 kg weniger', T.wirkungen(hab('kraft-1', 'kraft-2', 'kraft-3', 'disziplin-1', 'disziplin-2', 'disziplin-3'), liste).liftMinus, 2.5 + 1);
+}
+
+print('\n--- Deckel ---');
+{
+  const hab = (...ks) => T.besitz(ks.map((id, i) => eintrag(id, `2026-11-${10 + i}`)), liste);
+  const viel = T.wirkungen(hab('kraft-1', 'kraft-2', 'kraft-3', 'kraft-g1', 'kugel-1', 'kugel-2', 'kugel-g1', 'beweglich-1', 'beweglich-2', 'beweglich-3', 'beweglich-g2'), liste);
+  ok('Tonnen-Faktor nie unter dem Deckel', viel.tonnenFaktor >= T.DECKEL.tonnenFaktor, String(viel.tonnenFaktor));
+  const roh = 0.9 * 0.9 * 0.95 * 0.95 * 0.95 * 0.95;
+  ok('der Deckel greift hier wirklich', roh < T.DECKEL.tonnenFaktor && viel.tonnenFaktor === T.DECKEL.tonnenFaktor, `${roh} ${viel.tonnenFaktor}`);
+  const luecken = T.wirkungen([{ id: 'disziplin-g1' }, { id: 'kugel-g2' }, { id: 'beweglich-g1' }, { id: 'disziplin-2' }, { id: 'beweglich-2' }, { id: 'disziplin-3' }], liste);
+  ok('Luecken nie ueber dem Deckel', luecken.lueckeWoche <= T.DECKEL.lueckeWoche, String(luecken.lueckeWoche));
+}
 
 print(`\n========== Gesamt: ${pass} bestanden, ${fail} fehlgeschlagen ==========\n`);

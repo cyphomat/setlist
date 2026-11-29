@@ -12,7 +12,7 @@
 
 import { rang, RAENGE, schallplatten, monatsTouren } from './merch.js';
 import { serie, serienMarken } from './soundcheck.js';
-import { besitz, meisterschaft, aeste } from './talente.js';
+import { besitz, meister as meisterschaft, aeste } from './talente.js';
 
 export const BACKPATCHES = ['headliner', 'legende', 'adamant', 'gegnerjaeger', 'dauerbrenner', 'meister'];
 
