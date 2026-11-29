@@ -1922,7 +1922,7 @@ button.tstop:hover .szene{border-color:var(--muted)}
 .riff-titel{font-family:var(--display);font-size:1.25rem;margin:0 0 4px}
 .riff-zeile{margin:0 0 10px;font-family:var(--display);font-size:1.5rem;color:var(--akzent)}
 .riff-saiten{display:flex;gap:6px;justify-content:center}
-.riff-saite{flex:1;min-width:0;height:180px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:var(--panel2);border:1px solid var(--line);color:var(--fg);cursor:pointer;touch-action:manipulation}
+.riff-saite{flex:1;min-width:0;height:150px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;background:var(--panel2);border:1px solid var(--line);color:var(--fg);cursor:pointer;touch-action:manipulation}
 .riff-saite i{flex:1;margin-top:10px;width:2px;background:var(--stahl)}
 .riff-saite:nth-child(n+3) i{width:3px}
 .riff-saite:nth-child(n+5) i{width:4px}
@@ -1940,15 +1940,36 @@ button.tstop:hover .szene{border-color:var(--muted)}
 .sl-rest{margin-left:12px;font-family:var(--mono);font-size:1rem;color:var(--muted)}
 .sl-zeit{height:6px;margin:6px 0 8px;background:var(--line)}
 .sl-zeit i{display:block;height:100%;width:100%;background:var(--akzent)}
-.sl-stange{display:flex;align-items:center;justify-content:center;height:84px}
-.sl-stab{width:90px;height:8px;background:var(--stahl)}
+.sl-stange{display:flex;align-items:center;justify-content:center;height:80px}
+.sl-stab{width:44px;height:8px;background:var(--stahl)}
 .sl-platten{display:flex;align-items:center;gap:2px;min-width:8px}
+.sl-links{flex-direction:row-reverse}
 .sl-p{display:block;width:10px;background:var(--stahl)}
 .sl-p25{height:80px;background:var(--rot)} .sl-p20{height:70px;background:var(--stahl)} .sl-p15{height:60px;background:var(--akzent)}
 .sl-p10{height:50px;background:var(--gruen)} .sl-p5{height:38px;width:8px;background:var(--fg)} .sl-p2_5{height:28px;width:6px;background:var(--rost)} .sl-p1_25{height:22px;width:5px;background:var(--muted)}
 .sl-knoepfe{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0}
 .sl-aktionen{display:flex;gap:8px;justify-content:center;margin:4px 0 8px}
-.sl-knopf{min-width:0;padding:14px 0;background:var(--panel2);border:1px solid var(--line);border-bottom-width:5px;color:var(--fg);font-family:var(--mono);font-weight:600;cursor:pointer;touch-action:manipulation}
+.sl-knopf{min-width:0;padding:12px 0;background:var(--panel2);border:1px solid var(--line);border-bottom-width:5px;color:var(--fg);font-family:var(--mono);font-weight:600;cursor:pointer;touch-action:manipulation}
 .sl-k25{border-bottom-color:var(--rot)} .sl-k20{border-bottom-color:var(--stahl)} .sl-k15{border-bottom-color:var(--akzent)} .sl-k10{border-bottom-color:var(--gruen)}
 .sl-k5{border-bottom-color:var(--fg)} .sl-k2_5{border-bottom-color:var(--rost)} .sl-k1_25{border-bottom-color:var(--muted)}
 .sl-knopf[disabled]{opacity:.5;cursor:default}
+
+/* Treffer: kurz stehen bleiben, dazu ein Pixel-Haekchen (8 px je Pixel, Farbe aus dem Token --gruen); ohne Animation */
+.sl-fuss{display:flex;align-items:center;justify-content:center;min-height:52px}
+.sl-fuss .fine{margin:0}
+.sl-ok{display:block;position:relative;width:64px;height:48px}
+.sl-ok[hidden]{display:none}
+.sl-ok i{position:absolute;left:0;top:0;width:8px;height:8px;background:transparent;box-shadow:48px 0px 0 var(--gruen),56px 0px 0 var(--gruen),40px 8px 0 var(--gruen),48px 8px 0 var(--gruen),0px 16px 0 var(--gruen),32px 16px 0 var(--gruen),40px 16px 0 var(--gruen),0px 24px 0 var(--gruen),8px 24px 0 var(--gruen),24px 24px 0 var(--gruen),32px 24px 0 var(--gruen),8px 32px 0 var(--gruen),16px 32px 0 var(--gruen),24px 32px 0 var(--gruen),16px 40px 0 var(--gruen)}
+
+/* Riff nachspielen, Finesse: Fortschrittspunkte, Haekchen nach der Folge, Kreuz nach dem Fehler, die richtige Saite gruen; ohne Animation */
+.riff-fuss{display:flex;align-items:center;justify-content:center;min-height:52px;margin-top:8px}
+.riff-punkte{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;max-width:100%}
+.riff-pt{display:block;width:10px;height:10px;background:var(--line)}
+.riff-pt.an{background:var(--akzent)}
+.riff-x{width:48px}
+.riff-x i{background:var(--rot);box-shadow:40px 0px 0 var(--rot),8px 8px 0 var(--rot),32px 8px 0 var(--rot),16px 16px 0 var(--rot),24px 16px 0 var(--rot),16px 24px 0 var(--rot),24px 24px 0 var(--rot),8px 32px 0 var(--rot),32px 32px 0 var(--rot),0px 40px 0 var(--rot),40px 40px 0 var(--rot)}
+.riff-saite.falsch{border-color:var(--rot)}
+.riff-saite.falsch i{background:var(--rot)}
+.riff-saite.soll{border-color:var(--gruen)}
+.riff-saite.soll i{background:var(--gruen)}
+#riff-dialog{max-height:calc(100vh - 24px);overflow:auto}

@@ -1607,12 +1607,26 @@ function riffAnzeige() {
 }
 const riffTasten = () => [...$('riff-dialog').querySelectorAll('.riff-saite')];
 function riffLeuchten(i, an) { riffTasten()[i].classList.toggle('an', an); }
+/** Fortschritt als Punkte: so viele Punkte wie die Folge lang ist, `fertig` davon hell. */
+function riffPunkte(fertig) {
+  if (!riff) return;
+  $('riff-punkte').hidden = false; $('riff-ok').hidden = true; $('riff-x').hidden = true;
+  $('riff-punkte').innerHTML = riff.stand.folge.map((_, i) => `<i class="riff-pt${i < fertig ? ' an' : ''}"></i>`).join('');
+}
+/** Statt der Punkte ein Zeichen: 'ok' nach der Folge, 'x' nach dem Fehler. */
+function riffZeichen(art) {
+  $('riff-punkte').hidden = true; $('riff-ok').hidden = art !== 'ok'; $('riff-x').hidden = art !== 'x';
+}
+const riffOkKlang = () => riffSpiele((ac, st) => { GK.note(ac, st, 164.81, 0.14); GK.note(ac, st, 246.94, 0.32, ac.currentTime + 0.14); });
+const riffPatzerKlang = () => riffSpiele((ac, st) => GK.note(ac, st, 82.41, 0.5));
+const RIFF_PAUSE_MS = 1400;   // nach einer geschafften Folge stehen bleiben, bevor die naechste vorgespielt wird
 /** Die Folge vorspielen: Saite fuer Saite leuchten und klingen, dann ist das Nachspielen dran. */
 function riffVorspielen() {
   if (!riff) return;
   riff.hoeren = true;
   $('riff-status').textContent = t('riff.zuhoeren');
   riffTasten().forEach(b => { b.disabled = true; });
+  riffPunkte(0);
   const folge = riff.stand.folge, schritt = RS.schrittMs(folge.length);
   let k = 0;
   const weiter = () => {
@@ -1621,10 +1635,11 @@ function riffVorspielen() {
       riff.hoeren = false;
       $('riff-status').textContent = t('riff.dran');
       riffTasten().forEach(b => { b.disabled = false; });
+      riffPunkte(0);   // jetzt fuellt dein Nachspielen die Punkte
       return;
     }
     const s = folge[k++];
-    riffLeuchten(s, true); riffKlang(s, Math.round(schritt * 0.8));
+    riffLeuchten(s, true); riffKlang(s, Math.round(schritt * 0.8)); riffPunkte(k);
     riff.timer = setTimeout(() => { riffLeuchten(s, false); riff.timer = setTimeout(weiter, schritt * 0.25); }, schritt * 0.75);
   };
   riff.timer = setTimeout(weiter, 500);
@@ -1633,6 +1648,7 @@ function riffStart() {
   clearTimeout(riff && riff.timer);
   riff = { stand: RS.neu(), timer: 0, hoeren: true };
   $('riff-nochmal').hidden = true;
+  riffTasten().forEach(b => b.classList.remove('falsch', 'soll'));
   riffAnzeige(); riffTonZeigen();
   // Audio-Sitzung und Kontext in der Geste anlegen: der Stumm-Schalter am iPhone soll das Spiel nicht abschalten
   GK.wiedergabeModus(riffTonAn());
@@ -1685,18 +1701,24 @@ $('riff-dialog').querySelectorAll('.riff-saite').forEach(b => {
     const r = RS.tipp(riff.stand, s);
     if (!r.ereignis) return;
     riff.stand = r.stand;
-    riffKlang(s, 260);
-    riffLeuchten(s, true); setTimeout(() => riffLeuchten(s, false), 180);
+    if (r.ereignis !== 'falsch') { riffKlang(s, 260); riffLeuchten(s, true); setTimeout(() => riffLeuchten(s, false), 180); }
+    if (r.ereignis === 'richtig') riffPunkte(r.stand.pos);
     if (r.ereignis === 'falsch') {
+      // Die getippte Saite rot, die richtige gruen: so sieht man, wo es hakte
+      riffTasten()[s].classList.add('falsch');
+      riffTasten()[r.stand.folge[r.stand.pos]].classList.add('soll');
+      riffZeichen('x'); riffPatzerKlang();
       $('riff-status').textContent = t('riff.aus');
       riffTasten().forEach(x => { x.disabled = true; });
       riffAbschluss();   // Bestwert sofort sichern; "Nochmal" oder Schliessen folgen
       $('riff-nochmal').hidden = false;
     } else if (r.ereignis === 'runde') {
       riffAnzeige();
+      riffZeichen('ok'); riffOkKlang();
       $('riff-status').textContent = t('riff.fertig');
       riff.hoeren = true;
-      riff.timer = setTimeout(riffVorspielen, 900);
+      riffTasten().forEach(x => { x.disabled = true; });
+      riff.timer = setTimeout(riffVorspielen, RIFF_PAUSE_MS);
     }
   });
 });
@@ -1705,28 +1727,35 @@ $('riff-dialog').querySelectorAll('.riff-saite').forEach(b => {
    Die Rechnung steht in scheibenspiel.js; hier nur Anzeige und Wanduhr. Kein Ton, kein
    AudioContext. Der Bestwert gehoert dem Geraet und geht nie in den Log oder den Abgleich. */
 const SL_BEST = 'setlist.scheiben.best';
-let sl = null;   // { stand, start, timer, aus }
+let sl = null;   // { stand, start, timer, aus, pause, sperreAb, warte, anzeige }
+const SL_PAUSE_MS = 1500;   // nach einer richtigen Aufgabe stehen bleiben, bevor die naechste kommt
 function slBest() { try { return Number(localStorage.getItem(SL_BEST)) || 0; } catch { return 0; } }
 const slZahl = kg => kg.toLocaleString(locale(), { maximumFractionDigits: 2 });
 function slZeichnen() {
   if (!sl) return;
-  const st = sl.stand;
-  $('sl-ziel').textContent = t('sl.ziel', { kg: slZahl(st.kg) });
-  $('sl-richtig').textContent = tn('sl.richtig', st.richtig);
+  // Waehrend der Treffer-Pause zeigt `anzeige` noch die geschaffte Aufgabe, der Stand ist schon weiter
+  const st = sl.stand, d = sl.anzeige || { beladen: st.beladen, kg: st.kg, richtig: st.richtig };
+  $('sl-ziel').textContent = t('sl.ziel', { kg: slZahl(d.kg) });
+  $('sl-richtig').textContent = tn('sl.richtig', d.richtig);
   $('sl-best').textContent = t('sl.best', { n: slBest() });
-  $('sl-ist').textContent = t('sl.ist', { kg: slZahl(SL.gewicht(st.beladen)) });
-  $('sl-platten').innerHTML = st.beladen.map(k => `<i class="sl-p sl-p${String(k).replace('.', '_')}"></i>`).join('');
+  $('sl-ist').textContent = t('sl.ist', { kg: slZahl(SL.gewicht(d.beladen)) });
+  $('sl-ist').hidden = !!sl.anzeige;
+  $('sl-ok').hidden = !sl.anzeige;
+  const platten = d.beladen.map(k => `<i class="sl-p sl-p${String(k).replace('.', '_')}"></i>`).join('');
+  $('sl-platten').innerHTML = platten;      // beide Seiten gleich: links gespiegelt (row-reverse im CSS)
+  $('sl-platten-l').innerHTML = platten;
 }
 function slTick() {
   if (!sl || sl.aus) return;
-  const rest = SL.restMs(sl.stand, performance.now() - sl.start);
+  // Die Treffer-Pause zaehlt nicht von der Zeit ab: die Uhr steht, solange `sperreAb` gesetzt ist
+  const rest = SL.restMs(sl.stand, (sl.sperreAb || performance.now()) - sl.start - sl.pause);
   $('sl-rest').textContent = t('sl.rest', { s: Math.ceil(rest / 1000) });
   $('sl-balken').style.width = `${(rest / SL.ZEIT_MS) * 100}%`;
   if (rest <= 0) slAus();
 }
 function slStart() {
-  if (sl) clearInterval(sl.timer);
-  sl = { stand: SL.neu(), start: performance.now(), timer: 0, aus: false };
+  if (sl) { clearInterval(sl.timer); clearTimeout(sl.warte); }
+  sl = { stand: SL.neu(), start: performance.now(), timer: 0, aus: false, pause: 0, sperreAb: 0, warte: 0, anzeige: null };
   sl.timer = setInterval(slTick, 250);
   document.querySelectorAll('#sl-dialog .sl-knopf').forEach(b => { b.disabled = false; b.textContent = slZahl(Number(b.dataset.kg)); });
   $('sl-zurueck').disabled = false;
@@ -1756,24 +1785,36 @@ function slAus() {
 }
 function slBeenden() {
   if (!sl) return;
-  clearInterval(sl.timer);
+  clearInterval(sl.timer); clearTimeout(sl.warte);
   slAbschluss();
   sl = null;
   if ($('sl-dialog').open) $('sl-dialog').close();
 }
 $('sl-zu').onclick = slBeenden;
 $('sl-nochmal').onclick = slStart;
-$('sl-zurueck').onclick = () => { if (!sl || sl.aus) return; sl.stand = SL.zurueck(sl.stand); slZeichnen(); };
+$('sl-zurueck').onclick = () => { if (!sl || sl.aus || sl.sperreAb) return; sl.stand = SL.zurueck(sl.stand); slZeichnen(); };
 $('sl-dialog').addEventListener('close', slBeenden);
 document.querySelectorAll('#sl-dialog .sl-knopf').forEach(b => {
   b.addEventListener('pointerdown', e => {
     e.preventDefault();
-    if (!sl || sl.aus) return;
-    const r = SL.tipp(sl.stand, Number(b.dataset.kg));
+    if (!sl || sl.aus || sl.sperreAb) return;
+    const vorher = sl.stand, scheibe = Number(b.dataset.kg);
+    const r = SL.tipp(vorher, scheibe);
     if (!r.ereignis) return;
     sl.stand = r.stand;
     $('sl-status').textContent = r.ereignis === 'richtig' ? t('sl.richtigStatus')
       : r.ereignis === 'zuviel' ? t('sl.zuviel', { loesung: r.loesung || '' }) : '\u00a0';
+    if (r.ereignis === 'richtig') {
+      // Die geschaffte Stange mit Haekchen stehen lassen, Uhr und Eingabe ruhen, dann kommt die naechste Aufgabe
+      sl.anzeige = { beladen: [...vorher.beladen, scheibe], kg: vorher.kg, richtig: r.stand.richtig };
+      sl.sperreAb = performance.now();
+      sl.warte = setTimeout(() => {
+        if (!sl) return;
+        sl.pause += performance.now() - sl.sperreAb; sl.sperreAb = 0; sl.anzeige = null;
+        $('sl-status').textContent = '\u00a0';
+        slZeichnen(); slTick();
+      }, SL_PAUSE_MS);
+    }
     slZeichnen(); slTick();
   });
 });

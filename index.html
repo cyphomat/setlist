@@ -728,8 +728,8 @@
   <p class="riff-zeile"><span id="sl-richtig">0</span> <span class="fine" id="sl-best"></span></p>
   <p class="sl-ziel"><span id="sl-ziel"></span><span class="sl-rest" id="sl-rest"></span></p>
   <div class="sl-zeit" aria-hidden="true"><i id="sl-balken"></i></div>
-  <div class="sl-stange" aria-hidden="true"><span class="sl-stab"></span><span class="sl-platten" id="sl-platten"></span></div>
-  <p class="fine" id="sl-ist"></p>
+  <div class="sl-stange" aria-hidden="true"><span class="sl-platten sl-links" id="sl-platten-l"></span><span class="sl-stab"></span><span class="sl-platten" id="sl-platten"></span></div>
+  <div class="sl-fuss"><p class="fine" id="sl-ist"></p><span class="sl-ok" id="sl-ok" aria-hidden="true" hidden><i></i></span></div>
   <div class="sl-knoepfe">
     <button type="button" class="sl-knopf sl-k25" data-kg="25">25</button>
     <button type="button" class="sl-knopf sl-k20" data-kg="20">20</button>
@@ -759,11 +759,16 @@
     <button type="button" class="riff-saite" data-s="4"><i></i><b>B</b></button>
     <button type="button" class="riff-saite" data-s="5"><i></i><b>e</b></button>
   </div>
+  <div class="riff-fuss"><span class="riff-punkte" id="riff-punkte" aria-hidden="true"></span><span class="sl-ok" id="riff-ok" aria-hidden="true" hidden><i></i></span><span class="sl-ok riff-x" id="riff-x" aria-hidden="true" hidden><i></i></span></div>
   <p id="riff-status" class="riff-status" aria-live="polite">&nbsp;</p>
-  <p class="fine" data-i18n="riff.hinweis">Hör zu und spiel die Folge nach.</p>
-  <button id="riff-ton" class="btn ghost" type="button" aria-pressed="true" data-i18n="riff.tonAn">Ton: an</button>
+  <div class="sl-aktionen">
   <button id="riff-nochmal" class="btn" type="button" data-i18n="riff.nochmal" hidden>Nochmal</button>
+  </div>
+  <div class="sl-aktionen">
+  <button id="riff-ton" class="btn ghost" type="button" aria-pressed="true" data-i18n="riff.tonAn">Ton: an</button>
   <button id="riff-zu" class="btn ghost" type="button" data-i18n="riff.zu">Schließen</button>
+  </div>
+  <p class="fine" data-i18n="riff.hinweis">Hör zu und spiel die Folge nach.</p>
 </dialog>
 
 <dialog id="pause-dialog">

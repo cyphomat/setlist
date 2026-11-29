@@ -10,6 +10,16 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.24
+
+### Geändert
+- **Riff nachspielen bekommt mehr Finesse.** Punkte zeigen, wie lang die Folge ist und wie weit du bist (beim Vorspielen leuchten sie mit, beim Nachspielen füllst du sie). Ist die Folge geschafft, erscheint wie bei Scheiben laden ein Pixel-Häkchen, dazu ein kurzer aufsteigender Klang, und die nächste Folge kommt nach 1,4 Sekunden. Bei einem Fehler zeigt ein rotes Pixel-Kreuz das Ende an, die getippte Saite wird rot und die richtige grün, damit du siehst, wo es hakte, dazu ein tiefer Patzer-Ton. Alles über Klassenwechsel, ohne Animation; der Ton folgt weiter dem Schalter *Ton: an/aus*. Ton und Schließen stehen in einer Zeile, damit der Dialog auf ein kleines Handy passt.
+
+## 2026-11-29.23
+
+### Geändert
+- **Scheiben laden zeigt beide Seiten und feiert den Treffer.** Die Scheiben liegen jetzt links und rechts auf der Stange (gespiegelt). Stimmt das Gewicht, bleibt die geladene Stange 1,5 Sekunden stehen, ein kleines Pixel-Häkchen erscheint, dann kommt die nächste Aufgabe. Die Uhr steht in dieser Pause und Tipps werden ignoriert, die Pause kostet also keine der 60 Sekunden.
+
 ## 2026-11-29.22
 
 ### Neu
