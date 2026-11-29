@@ -1721,12 +1721,42 @@ button.tstop:hover .szene{border-color:var(--muted)}
 .talente{margin-bottom:12px}
 .tal-zeile{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .tal-punkte b{font-family:var(--display);font-size:1.75rem;color:var(--akzent)}
-.tal-ast{display:grid;gap:8px;margin:6px 0 14px}
-.tal-knoten{padding:10px;background:var(--sunken);border:1px solid var(--line);border-radius:2px}
+/* Talente: Aeste als Spalten, ein Pfad aus Knoten, Weggabelung und Meister (js/talentansicht.js) */
+.talente ul{list-style:none;margin:8px 0 0;padding:0}
+.talente li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid var(--line);font-size:0.875rem}
+.tal-quellen summary{cursor:pointer;color:var(--akzent);margin-top:8px;font-size:0.875rem}
+.tal-baum{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));margin:6px 0 14px}
+.tal-astbox{min-width:0}
+.tal-asthead{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:4px 10px;margin:0 0 10px}
+.tal-asthead h2{margin:0}
+.tal-asthead .bar{grid-column:1 / -1;display:block}
+.tal-pfad{position:relative;display:grid;gap:12px;padding-left:30px}
+.tal-pfad::before{content:'';position:absolute;left:10px;top:10px;bottom:10px;width:2px;background:var(--line)}
+.tal-pfad>.tal-knoten,.tal-pfad>.tal-wahl{position:relative}
+.tal-pfad>.tal-knoten::before,.tal-pfad>.tal-wahl::before{content:'';position:absolute;left:-26px;top:14px;width:10px;height:10px;
+  background:var(--bg);border:2px solid var(--line)}
+.tal-pfad>.tal-knoten.kann::before,.tal-pfad>.tal-wahl:has(.kann)::before{border-color:var(--stahl)}
+.tal-pfad>.tal-knoten.da::before,.tal-pfad>.tal-wahl:has(.da)::before{background:var(--akzent);border-color:var(--akzent)}
+.tal-knoten{padding:10px;background:var(--sunken);border:1px solid var(--line);border-radius:2px;min-width:0}
 .tal-knoten b{font-family:var(--display);text-transform:uppercase;letter-spacing:.04em}
 .tal-knoten p{margin:4px 0 8px;font-size:0.875rem;color:var(--muted)}
+.tal-knoten.kann{border-color:var(--stahl)}
 .tal-knoten.da{border-color:var(--akzent)}
 .tal-knoten.zu{opacity:.55}
+.tal-knoten.weg{opacity:.4}
+.tal-knoten.weg b{text-decoration:line-through}
+.tal-knoten.frisch{outline:2px solid var(--akzent);outline-offset:2px}
+.tal-marke,.tal-wahllbl{display:block;font-size:0.8125rem;letter-spacing:.06em;text-transform:uppercase}
+.tal-marke{color:var(--akzent)}
+.tal-wahl{border:1px dashed var(--line);padding:8px;border-radius:2px}
+.tal-wahllbl{color:var(--stahl);margin-bottom:6px}
+.tal-wahlrow{display:grid;gap:6px}
+.tal-oder{text-align:center;font-size:0.8125rem;color:var(--dim)}
+.tal-synraster{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));margin:6px 0 14px}
+.tal-syn{padding:10px;background:var(--sunken);border:1px solid var(--line);border-radius:2px;opacity:.7}
+.tal-syn.an{opacity:1;border-color:var(--akzent)}
+.tal-syn b{font-family:var(--display);text-transform:uppercase;letter-spacing:.04em}
+.tal-syn p{margin:4px 0 6px;font-size:0.875rem;color:var(--muted)}
 .drop-alt{margin-top:10px}
 .drop-alt > summary{cursor:pointer;font-family:var(--display);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px}
 
