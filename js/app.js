@@ -1573,6 +1573,15 @@ const stopRest = () => { clearInterval(restTimer); $('rest').hidden = true; lage
    Der Bestwert gehoert dem Geraet und geht nie in den Log oder den Abgleich. */
 const RIFF_BEST = 'setlist.riff.best';
 let riff = null;   // { stand, timer, hoeren }
+// Der Ton gehoert dem Geraet; ohne Ton laeuft das Spiel allein ueber das Aufleuchten.
+const RIFF_TON = 'setlist.riff.ton';
+function riffTonAn() { try { return localStorage.getItem(RIFF_TON) !== '0'; } catch { return true; } }
+function riffTonZeigen() {
+  const an = riffTonAn(), b = $('riff-ton');
+  b.setAttribute('aria-pressed', String(an));
+  b.textContent = t(an ? 'riff.tonAn' : 'riff.tonAus');
+}
+function riffKlang(s, ms) { if (riffTonAn()) toene([RS.FREQUENZEN[s]], ms, 0.25); }
 function riffBest() { try { return Number(localStorage.getItem(RIFF_BEST)) || 0; } catch { return 0; } }
 function riffAnzeige() {
   $('riff-laenge').textContent = t('riff.laenge', { n: riff ? riff.stand.geschafft : 0 });
@@ -1597,7 +1606,7 @@ function riffVorspielen() {
       return;
     }
     const s = folge[k++];
-    riffLeuchten(s, true); toene([RS.FREQUENZEN[s]], Math.round(schritt * 0.8), 0.25);
+    riffLeuchten(s, true); riffKlang(s, Math.round(schritt * 0.8));
     riff.timer = setTimeout(() => { riffLeuchten(s, false); riff.timer = setTimeout(weiter, schritt * 0.25); }, schritt * 0.75);
   };
   riff.timer = setTimeout(weiter, 500);
@@ -1606,7 +1615,7 @@ function riffStart() {
   clearTimeout(riff && riff.timer);
   riff = { stand: RS.neu(), timer: 0, hoeren: true };
   $('riff-nochmal').hidden = true;
-  riffAnzeige();
+  riffAnzeige(); riffTonZeigen();
   const dlg = $('riff-dialog');
   if (!dlg.open) dlg.showModal();
   riffVorspielen();
@@ -1633,6 +1642,10 @@ function riffBeenden() {
 }
 $('rest-spiel').onclick = riffStart;
 $('riff-zu').onclick = riffBeenden;
+$('riff-ton').onclick = () => {
+  try { localStorage.setItem(RIFF_TON, riffTonAn() ? '0' : '1'); } catch { /* ohne Speicher bleibt es beim Ton an */ }
+  riffTonZeigen();
+};
 $('riff-nochmal').onclick = () => { riffAbschluss(); riffStart(); };
 $('riff-dialog').addEventListener('close', riffBeenden);
 $('riff-dialog').querySelectorAll('.riff-saite').forEach(b => {
@@ -1643,7 +1656,7 @@ $('riff-dialog').querySelectorAll('.riff-saite').forEach(b => {
     const r = RS.tipp(riff.stand, s);
     if (!r.ereignis) return;
     riff.stand = r.stand;
-    toene([RS.FREQUENZEN[s]], 260, 0.25);
+    riffKlang(s, 260);
     riffLeuchten(s, true); setTimeout(() => riffLeuchten(s, false), 180);
     if (r.ereignis === 'falsch') {
       $('riff-status').textContent = t('riff.aus');

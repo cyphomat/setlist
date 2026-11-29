@@ -10,6 +10,11 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.19
+
+### Neu
+- **Riff nachspielen geht auch ohne Ton.** Im Dialog schaltet *Ton: an/aus* den Klang der Saiten ab; das Spiel läuft dann allein über das Aufleuchten. Die Wahl merkt sich nur das Gerät, die Voreinstellung bleibt „an“.
+
 ## 2026-11-29.18
 
 ### Geändert
