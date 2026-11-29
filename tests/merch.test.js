@@ -775,4 +775,41 @@ print('\n--- Pixelbilder ---');
   eq('sieben Raenge, sieben Szenen', M.RAENGE.length, 7);
 }
 
+print('\n--- Monats-Tour: Debug ---');
+{
+  // Heute ist der 21.09.: bis gestern 5 Kraft-Tage, 2 davon sauber. Das Soll haengt am Stand von gestern.
+  const heute = new Date(2026, 8, 21, 12);
+  const tage = ['03', '07', '10', '14', '17'].map(t => `2026-09-${t}`);
+  const basis = tage.map((d, i) => kraft(d, [satz('squat', 95, i < 2)]));
+  const heuteSauber = kraft('2026-09-21', [satz('squat', 95)]);
+  const z = (m, id) => m.ziele.find(x => x.id === id);
+  const sept = (logs, h = heute) => M.monatsTour(logs, config, '2026-09', { heute: h });
+  M.setzeTourDebug(null);
+  const aus = sept(basis);
+  eq('ohne Debug: nicht komplett', aus.komplett, false);
+  eq('ohne Debug: kein Merkmal', aus.debug, false);
+  eq('ohne Debug: das Soll bleibt', z(aus, 'kraft').soll, 8);
+  M.setzeTourDebug('2026-09');
+  const an = sept(basis);
+  eq('Debug: das Merkmal ist da', an.debug, true);
+  eq('Kraft: eine mehr als bis gestern', `${z(an, 'kraft').ist}/${z(an, 'kraft').soll}`, '5/6');
+  eq('sauber: eine mehr als bis gestern', `${z(an, 'sauber').ist}/${z(an, 'sauber').soll}`, '2/3');
+  eq('das Nebenziel ist erlassen', z(an, 'neben').soll, 0);
+  ok('ohne die Einheit von heute nicht komplett', !an.komplett && an.besiegtAm === null);
+  const eine = sept(basis.concat([heuteSauber]));
+  ok('eine saubere Krafteinheit heute: Endgegner faellt', eine.komplett && eine.besiegtAm === '2026-09-21');
+  eq('das Soll rutscht nicht mit (6 bleibt 6)', z(eine, 'kraft').soll, 6);
+  ok('eine unsaubere reicht nicht', !sept(basis.concat([kraft('2026-09-21', [satz('squat', 95, false)])])).komplett);
+  ok('zwei Einheiten am selben Tag: bleibt komplett', sept(basis.concat([heuteSauber, kraft('2026-09-21', [satz('bench', 60)])])).komplett);
+  ok('am naechsten Tag beginnt es neu: gestrige Einheit zaehlt zum Stand, es braucht wieder eine', !sept(basis.concat([heuteSauber]), new Date(2026, 8, 22, 12)).komplett);
+  eq('ein anderer Monat bleibt unberuehrt', M.monatsTour([kraft('2026-08-03', [satz('squat', 95)])], config, '2026-08', { heute }).debug, false);
+  eq('die Tour-Monate (Aufnaeher) rechnen mit', M.monatsTouren(basis.concat([heuteSauber]), config, { heute }).filter(m => m.komplett).length, 1);
+  eq('die Ansage "Tour komplett" kommt', M.neueBosse(basis, basis.concat([heuteSauber]), config, '2026-09', { heute }).tour, true);
+  M.setzeTourDebug('quatsch');
+  eq('ein ungueltiger Monat schaltet es aus', sept(basis).debug, false);
+  M.setzeTourDebug(null);
+  eq('wieder aus: nicht komplett', sept(basis.concat([heuteSauber])).komplett, false);
+  eq('wieder aus: keine Ansage', M.neueBosse(basis, basis.concat([heuteSauber]), config, '2026-09', { heute }).tour, false);
+}
+
 print(`\n========== Gesamt: ${pass} bestanden, ${fail} fehlgeschlagen ==========\n`);

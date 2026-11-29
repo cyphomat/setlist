@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://cyphomat.github.io/setlist/"><img alt="App öffnen" src="https://img.shields.io/badge/App-öffnen-e8a23d?style=for-the-badge&labelColor=17161b"></a>
-  <img alt="Tests" src="https://img.shields.io/badge/Tests-3968%20grün-7fa65c?style=for-the-badge&labelColor=17161b">
+  <img alt="Tests" src="https://img.shields.io/badge/Tests-4045%20grün-7fa65c?style=for-the-badge&labelColor=17161b">
   <img alt="Build" src="https://img.shields.io/badge/Build-keiner-6f93ad?style=for-the-badge&labelColor=17161b">
   <img alt="Abhängigkeiten" src="https://img.shields.io/badge/Abhängigkeiten-0-a7a3ab?style=for-the-badge&labelColor=17161b">
   <a href="LICENSE"><img alt="Lizenz: MIT" src="https://img.shields.io/badge/Lizenz-MIT-c98a4b?style=for-the-badge&labelColor=17161b"></a>
@@ -496,6 +496,8 @@ Wiederholungen. Abschaltbar unter *Backstage → Verbindungen*.
 | `js/talentansicht.js` | Die Talente-Seite als HTML: Äste, Knoten, Weggabelung, Meister, Synergien, Punktequellen. |
 | `js/vitrine.js` | Vitrine: die seltenen verdienten Plektren, das Lieblingsplektrum zuerst. |
 | `js/seltenheit.js` | Seltenheitsskala (grau bis gelb): welche Sache auf welche Stufe fällt. |
+| `js/debug.js` | Debug-Schalter (Backstage → App): Monats-Tour-Soll senken, nur dieser Monat, nur dieses Gerät. |
+| `js/akku.js` | Ein Versteck für müde Tage: Erkennung, Ladeschritte, Satz des Tages. |
 | `js/backpatches.js` | Rückenpatches: sechs große Aufnäher aus Rang, Tonnen, Endgegnern, Soundcheck-Serie und Talentbaum. |
 | `js/album.js` | Jahresalbum: Tracks aus Wochen, Songtitel, Dauer und Cover aus einem Hash. |
 | `js/soundcheck.js` | Wochen-Soundcheck: Kalenderwochen, Fälligkeit, Serie, Faderstand, Bereinigen der Eingaben. |
@@ -532,7 +534,7 @@ JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc
 for t in tests/*.test.js; do $JSC --module-file=$t; done
 ```
 
-3968 Tests in 51 Dateien. Kein Build, keine Abhängigkeiten.
+4045 Tests in 53 Dateien. Kein Build, keine Abhängigkeiten.
 
 ### Browserproben (optional)
 

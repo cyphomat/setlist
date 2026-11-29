@@ -44,6 +44,7 @@ import * as KV from './kuttenansicht.js';
 import * as TV from './talentansicht.js';
 import * as SEL from './seltenheit.js';
 import * as VI from './vitrine.js';
+import * as AK from './akku.js';
 import * as SI from './sicherung.js';
 
 // Eingebettet in eine fremde Seite (siehe boot.js) startet die App gar nicht
@@ -5553,6 +5554,25 @@ document.querySelectorAll('.themen button[data-thema]').forEach(b => {
   };
 });
 
+/* ---------- Debug: Monats-Tour (debug.js) ----------
+   Nur dieses Geraet, nur dieser Monat. Das Soll sinkt (merch.js), die Tour-Karte sagt es. */
+M.setzeTourDebug(DBG.tourDebug());
+function renderDebugSchalter() {
+  const an = !!DBG.tourDebug();
+  document.querySelectorAll('.debug-wahl button').forEach(b => b.classList.toggle('an', (b.dataset.debug === 'an') === an));
+}
+document.querySelectorAll('.debug-wahl button').forEach(b => {
+  b.onclick = () => {
+    const an = b.dataset.debug === 'an';
+    DBG.setzeTourDebug(an);
+    M.setzeTourDebug(DBG.tourDebug());
+    renderDebugSchalter();
+    banner(t(an ? 'dbg.angeschaltet' : 'dbg.ausgeschaltet'), 'ok', 3500);
+    try { renderHome(); } catch { /* ohne Daten gibt es nichts zu zeichnen */ }
+  };
+});
+renderDebugSchalter();
+
 /* ---------- Ansager an/aus ----------
    Beim Einschalten einmal zur Probe — dann weiss man, worauf man sich
    einlaesst. */
@@ -6752,6 +6772,57 @@ async function kaufeTalent(id) {
   catch { S.queue(log); banner(t('msg.keinNetz'), '', 5000); }
 }
 
+/* ---------- Akku (akku.js): ein Versteck fuer muede Tage, nur auf Heute ----------
+   Nichts wird gespeichert. Nie in einer Einheit; bei "Bewegung reduzieren" steht er sofort voll da. */
+let akkuPuffer = '', akkuTipps = [], akkuAn = null;
+function zeigeAkku() {
+  const home = $('view-home');
+  if (akkuAn || session || !home || home.hidden) return;
+  const reduziert = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const o = document.createElement('div');
+  o.className = 'akku';
+  o.setAttribute('role', 'status');
+  o.innerHTML = `<div class="akbat" data-s="rot"><i style="width:${AK.START}%"></i><span class="akpol"></span></div>
+    <b class="akpz">${AK.START} %</b><span class="roadie jubel" aria-hidden="true"></span>
+    <p class="aksatz">${escHtml(t('akku.start'))}</p>`;
+  document.body.append(o);
+  const bat = o.querySelector('.akbat'), fuell = bat.querySelector('i'), pz = o.querySelector('.akpz'), satz = o.querySelector('.aksatz');
+  const timer = [];
+  const zu = () => { timer.forEach(clearTimeout); o.remove(); akkuAn = null; document.removeEventListener('keydown', esc); };
+  const esc = e => { if (e.key === 'Escape') zu(); };
+  akkuAn = zu;
+  document.addEventListener('keydown', esc);
+  o.addEventListener('click', zu);
+  const setze = p => { fuell.style.width = `${p}%`; pz.textContent = `${p} %`; bat.dataset.s = AK.stufe(p); };
+  const fertig = () => {
+    setze(AK.ZIEL);
+    satz.textContent = t(`akku.s.${AK.satzNr()}`);
+    timer.push(setTimeout(() => o.classList.add('weg'), 3800), setTimeout(zu, 4500));
+  };
+  if (reduziert) { fertig(); return; }
+  let p = AK.START;
+  const lade = () => {
+    p = AK.schritt(p);
+    setze(p);
+    if (p === 40) satz.textContent = t('akku.mitte');
+    if (p < AK.ZIEL) timer.push(setTimeout(lade, 90)); else fertig();
+  };
+  timer.push(setTimeout(lade, 700));
+}
+document.addEventListener('keydown', e => {
+  const z = e.target;
+  if (z && (z.tagName === 'INPUT' || z.tagName === 'TEXTAREA' || z.tagName === 'SELECT' || z.isContentEditable)) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  akkuPuffer = AK.puffer(akkuPuffer, e.key);
+  if (AK.getippt(akkuPuffer)) { akkuPuffer = ''; zeigeAkku(); }
+});
+document.addEventListener('click', e => {
+  if (!e.target.closest || !e.target.closest('#view-home .logo')) return;
+  const r = AK.tipps(akkuTipps, Date.now());
+  akkuTipps = r.zeiten;
+  if (r.ausgeloest) zeigeAkku();
+});
+
 /* ---------- Adventskalender (advent.js): vom 1.12. bis Silvester auf Heute ----------
    Erledigt wird von selbst, sobald der Log die Mission zeigt; hier wird nur gezeichnet.
    Aufgemacht merkt sich das Geraet (AD.auf), sonst nichts. */
@@ -7671,6 +7742,7 @@ function monatsTourHtml(touren) {
         : t('mt.stand', { n: jetzt.ziele.length - offen, gesamt: jetzt.ziele.length }))}</p>`}
       ${frueher.length ? `<details class="mt-frueher"><summary>${escHtml(t('mt.frueher'))}</summary>
         <ol class="termine">${frueher.map(zeile).join('')}</ol></details>` : ''}
+      ${jetzt.debug ? `<p class="fine mt-debug">${escHtml(t('mt.debug'))}</p>` : ''}
       <p class="fine">${escHtml(t('mt.fine'))}</p>
     </div>`;
 }
