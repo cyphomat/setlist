@@ -10,6 +10,11 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.23
+
+### Geändert
+- **Scheiben laden zeigt beide Seiten und feiert den Treffer.** Die Scheiben liegen jetzt links und rechts auf der Stange (gespiegelt). Stimmt das Gewicht, bleibt die geladene Stange 1,5 Sekunden stehen, ein kleines Pixel-Häkchen erscheint, dann kommt die nächste Aufgabe. Die Uhr steht in dieser Pause und Tipps werden ignoriert, die Pause kostet also keine der 60 Sekunden.
+
 ## 2026-11-29.22
 
 ### Neu
