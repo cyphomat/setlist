@@ -33,6 +33,8 @@ import * as ZU from './zusammen.js';
 import * as GT from './gitarren.js';
 import * as PL from './plektren.js';
 import * as RS from './riffspiel.js';
+import * as GK from './gitarrenton.js';
+import * as RF from './riffs.js';
 import * as SM from './sammlung.js';
 import * as DR from './drops.js';
 import * as RD from './roadie.js';
@@ -1581,7 +1583,22 @@ function riffTonZeigen() {
   b.setAttribute('aria-pressed', String(an));
   b.textContent = t(an ? 'riff.tonAn' : 'riff.tonAus');
 }
-function riffKlang(s, ms) { if (riffTonAn()) toene([RS.FREQUENZEN[s]], ms, 0.25); }
+// Der eine AudioContext (audioCtx) traegt auch das Spiel; die Gitarrenkette entsteht einmal je Kontext.
+let riffKette = null, riffKlingtBis = 0;
+function riffAc() {
+  try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; }
+  if (!riffKette || riffKette.ac !== audioCtx) riffKette = { ac: audioCtx, st: GK.stimme(audioCtx) };
+  return audioCtx;
+}
+/** Spielt f(ac, kette), sobald der Kontext laeuft (iOS meldet nach Unterbrechungen 'interrupted'). */
+function riffSpiele(f) {
+  if (!riffTonAn()) return;
+  const ac = riffAc();
+  if (!ac) return;
+  const los = () => f(ac, riffKette.st);
+  if (ac.state === 'running') los(); else ac.resume().then(los, () => { /* kein Ton, das Aufleuchten bleibt */ });
+}
+function riffKlang(s, ms) { riffSpiele((ac, st) => GK.note(ac, st, RS.FREQUENZEN[s], ms / 1000)); }
 function riffBest() { try { return Number(localStorage.getItem(RIFF_BEST)) || 0; } catch { return 0; } }
 function riffAnzeige() {
   $('riff-laenge').textContent = t('riff.laenge', { n: riff ? riff.stand.geschafft : 0 });
@@ -1616,6 +1633,9 @@ function riffStart() {
   riff = { stand: RS.neu(), timer: 0, hoeren: true };
   $('riff-nochmal').hidden = true;
   riffAnzeige(); riffTonZeigen();
+  // Audio-Sitzung und Kontext in der Geste anlegen: der Stumm-Schalter am iPhone soll das Spiel nicht abschalten
+  GK.wiedergabeModus(riffTonAn());
+  if (riffTonAn()) riffAc();
   const dlg = $('riff-dialog');
   if (!dlg.open) dlg.showModal();
   riffVorspielen();
@@ -1629,6 +1649,7 @@ function riffAbschluss() {
   if (RS.istRekord(geschafft, alt)) {
     try { localStorage.setItem(RIFF_BEST, String(geschafft)); } catch { /* ohne Speicher bleibt es beim Spiel */ }
     const neue = SM.neuePoster(alt, geschafft);
+    riffSpiele((ac, st) => { riffKlingtBis = Math.max(riffKlingtBis, Date.now() + GK.riff(ac, st, RF.riffFuer(geschafft)) * 1000); });   // das Riff zum Bestwert als Belohnung
     banner(neue.length ? t('sm.neuesPoster', { name: t(`sm.name.${neue[neue.length - 1]}`) }) : t('riff.rekord', { n: geschafft }), 'ok');
   }
   // Wurde am Merch-Stand gespielt, haengt ein neues Poster gleich an der Wand
@@ -1639,12 +1660,16 @@ function riffBeenden() {
   riffAbschluss();
   riff = null;
   if ($('riff-dialog').open) $('riff-dialog').close();
+  // Die Audio-Sitzung erst zurueckstellen, wenn ein Belohnungs-Riff ausgeklungen ist (und kein neues Spiel laeuft)
+  setTimeout(() => { if (!riff) GK.wiedergabeModus(false); }, Math.max(0, riffKlingtBis - Date.now()) + 300);
 }
 $('rest-spiel').onclick = riffStart;
 $('riff-zu').onclick = riffBeenden;
 $('riff-ton').onclick = () => {
   try { localStorage.setItem(RIFF_TON, riffTonAn() ? '0' : '1'); } catch { /* ohne Speicher bleibt es beim Ton an */ }
   riffTonZeigen();
+  GK.wiedergabeModus(riffTonAn() && !!riff);
+  if (riffTonAn() && riff) riffAc();
 };
 $('riff-nochmal').onclick = () => { riffAbschluss(); riffStart(); };
 $('riff-dialog').addEventListener('close', riffBeenden);
