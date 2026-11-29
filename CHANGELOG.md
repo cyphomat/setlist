@@ -10,6 +10,17 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.3
+
+### Neu
+- **Der Ast „Stil“ im Talentbaum, rein optisch.** Dunkle Wäsche, Schwarzes Leder und Feldjacke schalten Looks für die Kutte frei; dann die Weggabelung
+  **Goldnaht** oder **Chromnieten**; der **Stilmeister** macht die ganze Kutte golden (nach Goldnaht) oder chromsilbern (nach Chromnieten). Dieser Ast ändert
+  nichts an Quests oder Training und zählt nicht zum Rückenpatch „Meister“ (der bleibt bei den vier Trainings-Ästen).
+- **Looks an der Kutte.** Wer mehr als Denim hat, wählt unter der Weste den Look; die Wahl merkt sich nur dieses Gerät. Die Weste gibt es in acht Paletten
+  (`assets/pixel/kutte.png`, Quelle `tools/pixel-kutte.mjs`).
+
+---
+
 ## 2026-11-29.2
 
 ### Geändert

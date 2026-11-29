@@ -2,6 +2,7 @@
 import * as T from '../js/talente.js';
 import { DROPS } from '../js/drops-daten.js';
 import * as P from '../js/program.js';
+import { LOOK_IDS } from '../js/kuttenansicht.js';
 
 let pass = 0, fail = 0;
 const ok = (n, c, x = '') => c ? (pass++, print(`  ok   ${n}`)) : (fail++, print(`  FAIL ${n} ${x}`));
@@ -11,10 +12,11 @@ const eintrag = (knoten, date = '2026-11-22', finished = '') => ({ date, type: '
 const liste = T.aeste([]);
 
 print('\n--- Der Baum von Anfang an ---');
-eq('vier Aeste', T.BASIS.length, 4);
+eq('fuenf Aeste: vier fuers Training, einer nur fuer die Optik', T.BASIS.length, 5);
+ok('nur der Stil-Ast ist kosmetisch', T.BASIS.filter(a => a.kosmetik).map(a => a.id).join() === 'stil');
 ok('die Basis besteht die Pruefung', T.pruefeAeste(T.BASIS).length === 0, T.pruefeAeste(T.BASIS).join('; '));
 ok('jeder Knoten hat eine bekannte Wirkung', T.BASIS.flatMap(a => a.knoten).every(k => T.WIRKUNGEN.includes(k.wirkung.typ)));
-ok('jeder Ast faengt mit einem Titel an', T.BASIS.every(a => a.knoten[0].wirkung.typ === 'titel'));
+ok('jeder Trainings-Ast faengt mit einem Titel an', T.BASIS.filter(a => !a.kosmetik).every(a => a.knoten[0].wirkung.typ === 'titel'));
 ok('Kennungen eindeutig', new Set(T.BASIS.flatMap(a => a.knoten.map(k => k.id))).size === T.BASIS.flatMap(a => a.knoten).length);
 ok('alle Texte zweisprachig', T.BASIS.flatMap(a => [a.name, ...a.knoten.flatMap(k => [k.name, k.text])]).every(o => o.de && o.en));
 
@@ -170,6 +172,31 @@ print('\n--- Deckel ---');
   ok('der Deckel greift hier wirklich', roh < T.DECKEL.tonnenFaktor && viel.tonnenFaktor === T.DECKEL.tonnenFaktor, `${roh} ${viel.tonnenFaktor}`);
   const luecken = T.wirkungen([{ id: 'disziplin-g1' }, { id: 'kugel-g2' }, { id: 'beweglich-g1' }, { id: 'disziplin-2' }, { id: 'beweglich-2' }, { id: 'disziplin-3' }], liste);
   ok('Luecken nie ueber dem Deckel', luecken.lueckeWoche <= T.DECKEL.lueckeWoche, String(luecken.lueckeWoche));
+}
+
+print('\n--- Stil: nur Optik ---');
+{
+  const hab = (...ks) => T.besitz(ks.map((id, i) => eintrag(id, `2026-11-${10 + i}`)), liste);
+  const stil = T.BASIS.find(a => a.id === 'stil');
+  ok('alle Stil-Knoten sind Optik, nur der Meister gibt einen Titel', stil.knoten.every(k => k.meister ? k.wirkung.typ === 'titel' : k.wirkung.typ === 'optik'));
+  ok('jede Optik ist ein bekannter Look', stil.knoten.filter(k => k.wirkung.typ === 'optik').every(k => LOOK_IDS.includes(k.wirkung.wert)));
+  ok('Stil hat Weggabelung und Meister wie die anderen', stil.knoten.filter(k => k.wahl).length === 2 && stil.knoten.filter(k => k.meister).length === 1);
+  ok('Optik mit unbekanntem Look faellt durch', T.pruefeKnoten({ id: 'x-1', name: { de: 'a', en: 'a' }, text: { de: 'a', en: 'a' }, wirkung: { typ: 'optik', wert: 'rosa' } }).length > 0);
+  ok('Optik mit bekanntem Look besteht', T.pruefeKnoten({ id: 'x-1', name: { de: 'a', en: 'a' }, text: { de: 'a', en: 'a' }, wirkung: { typ: 'optik', wert: 'schwarz' } }).length === 0);
+  eq('ohne Knoten: nur Denim', T.looks([], liste).join(), 'denim');
+  eq('Dunkle Waesche schaltet den Look frei', T.looks(hab('stil-1'), liste).join(), 'denim,dunkel');
+  eq('der Reihe nach', T.looks(hab('stil-1', 'stil-2', 'stil-3'), liste).join(), 'denim,dunkel,schwarz,patina');
+  eq('Goldnaht: Look gold', T.looks(hab('stil-1', 'stil-2', 'stil-3', 'stil-g1'), liste).slice(-1)[0], 'gold');
+  eq('der andere Weg ist zu: kein Chrom', T.looks(hab('stil-1', 'stil-2', 'stil-3', 'stil-g1', 'stil-g2'), liste).includes('chrom'), false);
+  eq('Stilmeister nach Gold: Goldkutte', T.looks(hab('stil-1', 'stil-2', 'stil-3', 'stil-g1', 'stil-m'), liste).slice(-1)[0], 'goldkutte');
+  eq('Stilmeister nach Chrom: Chromkutte', T.looks(hab('stil-1', 'stil-2', 'stil-3', 'stil-g2', 'stil-m'), liste).slice(-1)[0], 'chromkutte');
+  eq('der Stilmeister gibt einen Titel', T.wirkungen(hab('stil-1', 'stil-2', 'stil-3', 'stil-g1', 'stil-m'), liste).titel.some(n => n.de === 'Stilmeister'), true);
+  const alleStil = T.wirkungen(hab('stil-1', 'stil-2', 'stil-3', 'stil-g1', 'stil-m'), liste);
+  ok('Stil aendert keine Quest-Wirkung', alleStil.tonnenFaktor === 1 && alleStil.liftMinus === 0 && alleStil.lueckeWoche === 0 && !alleStil.kugelDoppelt && !alleStil.mobilitaetZaehlt && !alleStil.mobilitaetWoche && !alleStil.vortag);
+  ok('Looks stehen in den Wirkungen', alleStil.looks.join() === 'dunkel,schwarz,patina,gold');
+  ok('Kosten steigen auch im Stil-Ast', stil.knoten.every((k, i) => !i || (k.kosten || 1) >= (stil.knoten[i - 1].kosten || 1)));
+  eq('Stand je Ast: von zwei Wegen zaehlt einer', T.stufen([], liste).find(x => x.id === 'stil').gesamt, 5);
+  eq('Meisterschaft kennt das Merkmal', T.meister([]).find(m => m.id === 'stil').kosmetik, true);
 }
 
 print(`\n========== Gesamt: ${pass} bestanden, ${fail} fehlgeschlagen ==========\n`);

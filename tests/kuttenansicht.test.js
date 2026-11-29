@@ -46,4 +46,15 @@ const kopie = JSON.stringify(liste);
 KV.vorne(liste);
 eq('die Liste bleibt unveraendert', JSON.stringify(liste), kopie);
 
+print('\n--- Looks ---');
+eq('Denim ist der erste Look', KV.LOOK_IDS[0], 'denim');
+eq('Kennungen eindeutig', new Set(KV.LOOK_IDS).size, KV.LOOK_IDS.length);
+eq('acht Looks', KV.LOOKS.length, 8);
+eq('Platz im Bogen', KV.lookIndex('schwarz'), 2);
+eq('unbekannter Look: Denim', KV.lookIndex('rosa'), 0);
+eq('ohne Wahl Denim', KV.look(['denim', 'gold'], null), 'denim');
+eq('freigeschaltete Wahl gilt', KV.look(['denim', 'gold'], 'gold'), 'gold');
+eq('nicht freigeschaltete Wahl: Denim', KV.look(['denim'], 'gold'), 'denim');
+eq('unbekannte Wahl: Denim', KV.look(['denim', 'gold'], 'rosa'), 'denim');
+
 print(`\n========== Gesamt: ${pass} bestanden, ${fail} fehlgeschlagen ==========\n`);

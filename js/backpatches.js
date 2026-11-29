@@ -33,7 +33,8 @@ export function rueckenpatches(logs = [], config = {}, { fahrten = [], heute = n
   const bosse = monatsTouren(logs, config, { fahrten, heute }).filter(m => m.besiegtAm).map(m => m.besiegtAm).sort();
   const marken = serienMarken(soundchecks, [ZIELE.dauerbrenner]);
   const lauf = marken[ZIELE.dauerbrenner] || null;
-  const meister = meisterschaft(besitz(logs, aeste()));
+  // Der Stil-Ast ist rein optisch und zaehlt hier nicht mit
+  const meister = meisterschaft(besitz(logs, aeste())).filter(m => !m.kosmetik);
   const ganz = meister.every(m => m.fertig);
   return BACKPATCHES.map(id => {
     switch (id) {

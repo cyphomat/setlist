@@ -1,5 +1,6 @@
 // Pixelbilder fuer die Kuttenansicht im Merch-Stand: die Weste von vorne und von
-// hinten, je 130x150, in dieser Reihenfolge: 0 vorne, 1 hinten.
+// hinten, je 130x150. Je Look (LOOKS in js/kuttenansicht.js) zwei Bilder nebeneinander,
+// vorne dann hinten; ein Look ist dieselbe Weste mit anderer Palette.
 //
 // Nur die Weste selbst: Jeans-Twill, Naht als Treppe, Nieten, vorn das Hemd in der
 // Mitte, hinten das Band fuer den Rocker. Aufnaeher und Rueckenpatch kommen als
@@ -11,6 +12,7 @@
 export const B = 130;
 export const H = 150;
 
+/** Die Grundpalette (Look "denim"); die anderen Looks ueberschreiben einzelne Farben. */
 export const PALETTE = {
   T: '4a6178',   // Jeans, ausgewaschen
   t: '55708a',   // Jeans, Twill
@@ -96,3 +98,25 @@ function zeichne(seite) {
 
 /** Die beiden Raster: [vorne, hinten], je H Zeilen zu B Zeichen. */
 export const raster = () => ['vorne', 'hinten'].map(zeichne);
+
+/**
+ * Paletten je Look. Reihenfolge und Kennungen wie LOOKS in js/kuttenansicht.js
+ * (tools/pixel.mjs bricht ab, wenn sie auseinanderlaufen). Was nicht ueberschrieben
+ * wird, bleibt wie im Denim.
+ */
+export const LOOK_PALETTEN = {
+  denim: {},
+  dunkel: { T: '26323f', t: '2d3b4a', S: '6f93ad', C: 'c0c6cc' },
+  schwarz: { T: '1b1b20', t: '222228', O: '000000', S: '6e6a74', C: 'c0c6cc', K: '2a2830' },
+  patina: { T: '4b5a43', t: '566750', S: 'b9c79a' },
+  gold: { S: 'd8a24a', C: 'f0c46a' },
+  chrom: { T: '39495a', t: '425468', S: 'e8eef4', C: 'ffffff' },
+  goldkutte: { T: 'a8862a', t: 'bb9a38', O: '3a2c08', S: 'fff1b8', C: 'ffffff', K: '2a2008' },
+  chromkutte: { T: 'a7b0b8', t: 'b6bec5', O: '2b3138', S: 'ffffff', C: 'ffffff', K: '1c2024' }
+};
+
+/** Die Palette eines Looks: Grundpalette plus Ueberschreibungen. */
+export const paletteFuer = id => {
+  if (!LOOK_PALETTEN[id]) throw new Error(`Kutte: Look ${id} hat keine Palette`);
+  return { ...PALETTE, ...LOOK_PALETTEN[id] };
+};

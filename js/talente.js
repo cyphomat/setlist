@@ -17,10 +17,15 @@
 // einem Drop dazukommen, schieben sich davor und sind freiwillig. So bricht nichts weg, was
 // schon gekauft ist. Dazu Synergien (zwei Knoten aus verschiedenen Ästen, kostenlos, von selbst).
 //
+// Der Ast "Stil" ist rein optisch: seine Knoten schalten Looks der Kutte frei (Wirkung `optik`,
+// js/kuttenansicht.js) und wirken auf nichts sonst. Er hat dieselbe Form wie die anderen Aeste.
+//
 // Reine Funktionen, kein I/O.
 
+import { LOOK_IDS } from './kuttenansicht.js';
+
 export const SELTEN = 12;   // jeder wievielte Trainingstag gibt (ueber einen Hash des Datums) einen Punkt
-export const WIRKUNGEN = ['titel', 'tonnenFaktor', 'liftMinus', 'kugelDoppelt', 'mobilitaetZaehlt', 'mobilitaetWoche', 'lueckeWoche', 'vortag'];
+export const WIRKUNGEN = ['optik', 'titel', 'tonnenFaktor', 'liftMinus', 'kugelDoppelt', 'mobilitaetZaehlt', 'mobilitaetWoche', 'lueckeWoche', 'vortag'];
 const ZAHL = ['tonnenFaktor', 'liftMinus', 'lueckeWoche'];
 
 const t = (de, en) => ({ de, en });
@@ -57,6 +62,14 @@ export const BASIS = [
     { id: 'disziplin-g1', kosten: 4, wahl: true, braucht: 'disziplin-3', name: t('Durchhalter', 'Stayer'), text: t('Eine weitere Lücke in einer Wochen-Folge wird verziehen.', 'One more gap in a weeks-in-a-row quest is forgiven.'), wirkung: { typ: 'lueckeWoche', wert: 1 } },
     { id: 'disziplin-g2', kosten: 4, wahl: true, braucht: 'disziplin-3', name: t('Aufholjagd', 'Catch-up'), text: t('Lift-Quests akzeptieren weitere 2,5 kg weniger.', 'Lift quests accept a further 2.5 kg less.'), wirkung: { typ: 'liftMinus', wert: 2.5 } },
     { id: 'disziplin-m', kosten: 5, meister: true, braucht: ['disziplin-g1', 'disziplin-g2'], name: t('Disziplinmeister', 'Discipline master'), text: t('Meister der Disziplin: der Ast ist zu Ende gegangen.', 'Master of discipline: the branch is walked to its end.'), wirkung: { typ: 'titel' } }
+  ] },
+  { id: 'stil', kosmetik: true, name: t('Stil', 'Style'), knoten: [
+    { id: 'stil-1', name: t('Dunkle Wäsche', 'Dark wash'), text: t('Die Kutte gibt es in dunklem Denim. Nur Optik.', 'The vest comes in dark denim. Looks only.'), wirkung: { typ: 'optik', wert: 'dunkel' } },
+    { id: 'stil-2', kosten: 2, name: t('Schwarzes Leder', 'Black leather'), text: t('Die Kutte gibt es in Schwarz. Nur Optik.', 'The vest comes in black. Looks only.'), wirkung: { typ: 'optik', wert: 'schwarz' } },
+    { id: 'stil-3', kosten: 3, name: t('Feldjacke', 'Field jacket'), text: t('Die Kutte gibt es in Oliv. Nur Optik.', 'The vest comes in olive. Looks only.'), wirkung: { typ: 'optik', wert: 'patina' } },
+    { id: 'stil-g1', kosten: 4, wahl: true, braucht: 'stil-3', name: t('Goldnaht', 'Gold stitching'), text: t('Goldene Nähte und Nieten. Nur Optik.', 'Golden stitching and studs. Looks only.'), wirkung: { typ: 'optik', wert: 'gold' } },
+    { id: 'stil-g2', kosten: 4, wahl: true, braucht: 'stil-3', name: t('Chromnieten', 'Chrome studs'), text: t('Silberne Nähte und Chromnieten. Nur Optik.', 'Silver stitching and chrome studs. Looks only.'), wirkung: { typ: 'optik', wert: 'chrom' } },
+    { id: 'stil-m', kosten: 5, meister: true, braucht: ['stil-g1', 'stil-g2'], name: t('Stilmeister', 'Style master'), text: t('Meister des Stils: Die Kutte wird ganz golden, wenn du die Goldnaht gewählt hast, sonst chromsilbern.', 'Master of style: the vest turns all gold if you chose the gold stitching, otherwise chrome silver.'), wirkung: { typ: 'titel' } }
   ] }
 ];
 
@@ -68,6 +81,7 @@ export function pruefeKnoten(k) {
   text(k.name, 'name'); text(k.text, 'text');
   if (!k.wirkung || !WIRKUNGEN.includes(k.wirkung.typ)) f.push(`${k.id}: unbekannte Wirkung`);
   else if (ZAHL.includes(k.wirkung.typ) && !(k.wirkung.wert > 0)) f.push(`${k.id}: Wirkung braucht eine Zahl > 0`);
+  else if (k.wirkung.typ === 'optik' && !LOOK_IDS.includes(k.wirkung.wert)) f.push(`${k.id}: optik braucht einen bekannten Look (${LOOK_IDS.join(', ')})`);
   if (k.kosten !== undefined && !(Number.isInteger(k.kosten) && k.kosten >= 1 && k.kosten <= 5)) f.push(`${k.id}: kosten 1 bis 5`);
   return f;
 }
@@ -167,13 +181,14 @@ export const DECKEL = { tonnenFaktor: 0.7, liftMinus: 7.5, lueckeWoche: 3 };
 /** Die Summe der Wirkungen aller freigeschalteten Knoten und aktiven Synergien, mit Deckel. */
 export function wirkungen(haben = [], liste = BASIS) {
   const knoten = new Map(alleKnoten(liste).map(k => [k.id, k]));
-  const w = { titel: [], tonnenFaktor: 1, liftMinus: 0, kugelDoppelt: false, mobilitaetZaehlt: false, mobilitaetWoche: false, lueckeWoche: 0, vortag: false, syn: [] };
+  const w = { titel: [], tonnenFaktor: 1, liftMinus: 0, kugelDoppelt: false, mobilitaetZaehlt: false, mobilitaetWoche: false, lueckeWoche: 0, vortag: false, syn: [], looks: [] };
   const anwenden = (wirkung, name) => {
     const { typ, wert } = wirkung;
     if (typ === 'titel') w.titel.push(name);
     else if (typ === 'tonnenFaktor') w.tonnenFaktor *= wert;
     else if (typ === 'liftMinus') w.liftMinus += wert;
     else if (typ === 'lueckeWoche') w.lueckeWoche += wert;
+    else if (typ === 'optik') { if (!w.looks.includes(wert)) w.looks.push(wert); }
     else w[typ] = true;
   };
   for (const h of haben) {
@@ -194,8 +209,18 @@ export function wirkungen(haben = [], liste = BASIS) {
 export function meister(haben = []) {
   return BASIS.map(a => {
     const k = a.knoten.find(x => x.meister), h = k && haben.find(x => x.id === k.id);
-    return { id: a.id, name: a.name, titel: k ? k.name : t(a.name.de, a.name.en), fertig: !!h, datum: h ? h.datum : null };
+    return { id: a.id, name: a.name, kosmetik: !!a.kosmetik, titel: k ? k.name : t(a.name.de, a.name.en), fertig: !!h, datum: h ? h.datum : null };
   });
+}
+
+/**
+ * Die Looks der Kutte, die freigeschaltet sind: Denim gehoert jedem, dazu die Knoten des
+ * Stil-Astes; mit dem Stilmeister kommt die ganze Kutte hinzu, golden oder chrom je nach Weg.
+ */
+export function looks(haben = [], liste = BASIS) {
+  const frei = ['denim', ...wirkungen(haben, liste).looks];
+  if (haben.some(h => h.id === 'stil-m')) frei.push(haben.some(h => h.id === 'stil-g1') ? 'goldkutte' : 'chromkutte');
+  return frei;
 }
 
 /** Je Ast: wie viele Knoten sind frei, von wie vielen erreichbar (von zwei Wegen zaehlt einer). */

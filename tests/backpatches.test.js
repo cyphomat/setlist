@@ -81,7 +81,7 @@ const zweiWege = T.besitz(eintraege([...regulaer('kraft'), 'kraft-g1', 'kraft-g2
 ok('der zweite Weg zaehlt nicht', !zweiWege.some(h => h.id === 'kraft-g2'));
 ok('der Meister steht trotzdem', zweiWege.some(h => h.id === 'kraft-m'));
 const mitDrop = T.aeste([{ datum: '2029-02-01', aeste: [{ id: 'disziplin', knoten: [{ id: 'disziplin-9', kosten: 4, name: { de: 'x', en: 'x' }, text: { de: 'x', en: 'x' }, wirkung: { typ: 'titel' } }] }] }]);
-ok('ein neuer Drop-Knoten nimmt keinen Meister weg', T.meister(T.besitz(eintraege(alle), mitDrop)).every(m => m.fertig));
+ok('ein neuer Drop-Knoten nimmt keinen Meister weg', T.meister(T.besitz(eintraege(alle), mitDrop)).filter(m => !m.kosmetik).every(m => m.fertig));
 
 print('\n--- Getragen ---');
 const zwei = [{ id: 'headliner', verdient: '2029-01-01' }, { id: 'adamant', verdient: '2029-06-01' }, { id: 'meister', verdient: null }];
