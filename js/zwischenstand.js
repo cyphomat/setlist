@@ -11,7 +11,7 @@
 //
 // Reine Funktionen und ein Speicher mit Schutz, kein Zugriff auf die Daten.
 
-import { BEWERTUNGEN, WOCHEN, PRO_WOCHE } from './kurs.js';
+import { BEWERTUNGEN, WOCHEN, PRO_WOCHE, KUGEL_MAX } from './kurs.js';
 
 export const SCHLUESSEL = 'setlist.einheit';
 export const VERSION = 1;
@@ -121,7 +121,7 @@ export function loesche() {
   try { localStorage.removeItem(SCHLUESSEL); } catch { /* ohne Speicher gibt es nichts zu loeschen */ }
 }
 
-// ----- Weitere Einheiten: je Art ein eigener Stand (Kettlebell-Kurs; die anderen folgen) -----
+// ----- Weitere Einheiten: je Art ein eigener Stand (Kettlebell-Kurs, Mosh Pit, Curls; Jam, Unplugged und Mobility-Kurs folgen) -----
 //
 // Das Krafttraining (oben) hat seinen eigenen Schluessel. Jede weitere Art liegt unter `setlist.einheit.<art>`
 // in einer Huelle { v, art, gespeichert, daten }; `daten` pruefen die Pruefer unten, jeder mit festen Grenzen.
@@ -129,7 +129,7 @@ export function loesche() {
 // Kugeln und die Bewertung. Den Ablauf rechnet die App beim Fortsetzen neu; passt die Einheit nicht mehr, wird
 // der Stand verworfen. Der laufende Schritt beginnt beim Fortsetzen von vorn.
 
-export const ARTEN = ['kurs'];
+export const ARTEN = ['kurs', 'mosh', 'curls'];
 const schluesselArt = art => `${SCHLUESSEL}.${art}`;
 
 const objekt = v => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -152,7 +152,28 @@ export function pruefeKurs(d) {
   return true;
 }
 
-const PRUEFER = { kurs: pruefeKurs };
+const gesamtZeit = g => Number.isInteger(g) && g >= 0 && g <= 4 * 3600;
+const haken = (a, n = null) => Array.isArray(a) && a.length >= 1 && a.length <= 20 && (n === null || a.length === n) && a.every(x => typeof x === 'boolean');
+
+/** Die Daten eines Mosh-Pit-Standes: Saetze je Lift, Kugel, Wiederholungen und die Haken. */
+export function pruefeMosh(d) {
+  if (!objekt(d) || !Number.isInteger(d.saetze) || d.saetze < 1 || d.saetze > 20 || !gesamtZeit(d.gesamt)) return false;
+  return schluessel(d.werte, 6, w => objekt(w) && zahl(w.kg, 0, KUGEL_MAX) && Number.isInteger(w.reps) && w.reps >= 1 && w.reps <= 200 && haken(w.erledigt, d.saetze)) && Object.keys(d.werte).length >= 1;
+}
+
+/** Die Daten eines Curls-Standes: die Haken je Track. */
+export function pruefeCurls(d) {
+  if (!objekt(d) || !gesamtZeit(d.gesamt)) return false;
+  return schluessel(d.tracks, 12, a => haken(a)) && Object.keys(d.tracks).length >= 1;
+}
+
+/** Wie weit ein Stand ist, fuer die Karte: { fertig, gesamt } (Mosh Pit und Curls zaehlen Saetze). */
+export function saetze(art, d) {
+  const listen = art === 'mosh' ? Object.values(d.werte).map(w => w.erledigt) : Object.values(d.tracks);
+  return { fertig: listen.reduce((n, l) => n + l.filter(Boolean).length, 0), gesamt: listen.reduce((n, l) => n + l.length, 0) };
+}
+
+const PRUEFER = { kurs: pruefeKurs, mosh: pruefeMosh, curls: pruefeCurls };
 
 /** Prueft die Huelle einer Art: { ok: true, stand } oder { ok: false, grund } mit grund 'form' | 'version' | 'alt'. */
 export function pruefeArt(art, roh, jetzt = new Date()) {
