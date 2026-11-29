@@ -42,6 +42,8 @@ import * as AL from './album.js';
 import * as BP from './backpatches.js';
 import * as KV from './kuttenansicht.js';
 import * as TV from './talentansicht.js';
+import * as SEL from './seltenheit.js';
+import * as VI from './vitrine.js';
 import * as SI from './sicherung.js';
 
 // Eingebettet in eine fremde Seite (siehe boot.js) startet die App gar nicht
@@ -6529,9 +6531,22 @@ function plektrumSvg(p, titel) {
   </svg>`;
 }
 
-function plektrumHtml(p, name, zeile, { offen = false, extra = '' } = {}) {
-  return `<div class="plektrum${offen ? ' offen' : ''}" title="${escHtml(zeile)}">
+// Das Lieblingsplektrum: nur die Kennung, nur dieses Geraet.
+const PLEK_FAV_KEY = 'setlist.plektrum.fav';
+function plekFav() { try { return localStorage.getItem(PLEK_FAV_KEY) || null; } catch { return null; } }
+function setzePlekFav(id) { try { if (id) localStorage.setItem(PLEK_FAV_KEY, id); else localStorage.removeItem(PLEK_FAV_KEY); } catch { /* ohne Speicher gibt es kein Lieblingsplektrum */ } }
+/** Der Stern an einem Plektrum schaltet es zum Lieblingsplektrum oder wieder ab; danach neu zeichnen. */
+function bindePlekFav(box, logs) {
+  box.querySelectorAll('[data-fav]').forEach(b => {
+    b.onclick = () => { setzePlekFav(plekFav() === b.dataset.fav ? null : b.dataset.fav); renderDropMerch(logs); renderVitrine(logs); };
+  });
+}
+
+function plektrumHtml(p, name, zeile, { offen = false, extra = '', selten = null, fav = false, favId = null } = {}) {
+  return `<div class="plektrum${offen ? ' offen' : ''}${fav ? ' fav' : ''}"${selten ? ` data-selten="${selten}" style="--sel:var(--sel-${selten})"` : ''} title="${escHtml(zeile)}">
+    ${favId ? `<button type="button" class="plek-fav" data-fav="${escHtml(favId)}" aria-pressed="${fav}" aria-label="${escHtml(t('plek.favMachen'))}: ${escHtml(name)}" title="${escHtml(t(fav ? 'plek.fav' : 'plek.favMachen'))}">★</button>` : ''}
     ${plektrumSvg(p, name)}
+    ${selten ? '<i class="sel-balken" aria-hidden="true"></i>' : ''}
     <b>${escHtml(name)}</b>
     <span>${escHtml(zeile)}</span>${extra}
   </div>`;
@@ -6552,14 +6567,15 @@ function renderGurt(logs) {
 
 /** Die Plektren eines Drops als Kacheln: verdient mit Datum, sonst dunkel mit der Schwelle. */
 function dropKacheln(stand) {
-  const sp = sprache();
+  const sp = sprache(), fav = plekFav();
+  const qStufe = Object.fromEntries(stand.quests.map(q => [q.id, q.stufe]));
   return stand.plektren.map(p => {
     const name = DR.lokal(p.name, sp);
     const stufe = t(`plek.stufe.${p.stufe}`);
     const zeile = p.verdient ? `${stufe} · ${t('merch.verdient', { datum: datumLang(p.verdient) })}` : `${stufe} · ${p.quest ? t('merch.drop.quest') : p.tuer ? t('merch.drop.tuer', { n: p.tuer }) : t('merch.drop.tage', { n: DR.FREISCHALTUNG[p.stufe] })}`;
     const extra = p.verdient
       ? `<span class="fakt">${escHtml(DR.lokal(p.text, sp))}${p.fakt ? ` ${escHtml(DR.lokal(p.fakt, sp))} <a href="${escHtml(sicherLink(p.quelle))}" target="_blank" rel="noopener noreferrer">${escHtml(t('merch.drop.quelle'))}</a>` : ''}</span>` : '';
-    return plektrumHtml(p, name, zeile, { offen: !p.verdient, extra });
+    return plektrumHtml(p, name, zeile, { offen: !p.verdient, extra, selten: SEL.plektrum(p.stufe, p.quest ? qStufe[p.quest] : null), fav: p.id === fav, favId: p.verdient ? p.id : null });
   }).join('');
 }
 
@@ -6597,6 +6613,23 @@ function renderDropMerch(logs) {
       ? `<div class="card drop">${kopf}${koerper}</div>`
       : `<details class="card drop drop-alt"><summary>${escHtml(DR.lokal(drop.titel, sp))} · ${escHtml(t('merch.drop.kurz', { n: stand.n, gesamt: stand.gesamt }))}</summary>${kopf}${koerper}</details>`;
   }).join('');
+  bindePlekFav(box, logs);
+}
+
+/** Die Vitrine: die seltenen Plektren (episch, Zugaben, Quest-Loehne) und das Lieblingsplektrum, gross (js/vitrine.js). */
+function renderVitrine(logs) {
+  const box = $('merch-vitrine');
+  if (!box) return;
+  const sp = sprache(), fav = plekFav();
+  const liste = VI.vitrine(logs, new Date(), { fav, wirkungen: talentStand(logs).w });
+  if (!liste.length) { box.innerHTML = `<p class="lead">${escHtml(t('vit.leer'))}</p>`; return; }
+  box.innerHTML = `<div class="vitrine">${liste.map(x => {
+    const stufe = t(`plek.stufe.${x.p.stufe}`);
+    const extra = `<span class="fakt">${escHtml(DR.lokal(x.p.text, sp))}${x.p.fakt ? ` ${escHtml(DR.lokal(x.p.fakt, sp))} <a href="${escHtml(sicherLink(x.p.quelle))}" target="_blank" rel="noopener noreferrer">${escHtml(t('merch.drop.quelle'))}</a>` : ''}</span>`;
+    return plektrumHtml(x.p, DR.lokal(x.p.name, sp), `${stufe} · ${t('merch.verdient', { datum: datumLang(x.p.verdient) })}`, { extra, selten: x.seltenheit, fav: x.id === fav, favId: x.id });
+  }).join('')}</div>
+    <p class="fine">${escHtml(t('vit.fine'))}</p>`;
+  bindePlekFav(box, logs);
 }
 
 /* ---------- "Neu in Setlist" (neu.js): nach einem Update auf Heute, nie in einer Einheit ----------
@@ -7687,7 +7720,7 @@ async function zeigeMerch(von = 'home') {
   merchVon = von;
   rangGewaehlt = null;
   show('merch');
-  const leeren = () => ['merch-rang', 'merch-monat', 'merch-kv', 'merch-kutte', 'merch-rueck', 'merch-platten', 'merch-shirts', 'merch-album', 'merch-bilanz']
+  const leeren = () => ['merch-rang', 'merch-monat', 'merch-kv', 'merch-vitrine', 'merch-kutte', 'merch-rueck', 'merch-platten', 'merch-shirts', 'merch-album', 'merch-bilanz']
     .forEach(id => { $(id).innerHTML = ''; });
   if (!config) {
     leeren();
@@ -7820,6 +7853,7 @@ function renderMerch(logs) {
   // Gurt (ein Plektrum je Uebung) und Drop des Monats
   renderGurt(logs);
   renderDropMerch(logs);
+  renderVitrine(logs);
   renderTalenteMerch(logs);
 
   // Tourshirts
