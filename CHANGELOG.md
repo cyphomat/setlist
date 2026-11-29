@@ -10,6 +10,15 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.7
+
+### Neu
+- **Ein kleines Versteck für müde Tage.** Wer es findet, sieht einen Akku, der sich auflädt, während der Roadie einen Espresso bringt, und bekommt einen Satz zum
+  Durchhalten (fünf, der Satz des Tages fällt aus dem Datum). Nichts wird gezählt, gebucht oder gespeichert, und es gibt nichts zu holen. Nur auf Heute, nie in
+  einer Einheit; mit „Bewegung reduzieren“ lädt er nicht, er steht sofort voll da. Antippen oder Esc schließt ihn.
+
+---
+
 ## 2026-11-29.6
 
 ### Neu

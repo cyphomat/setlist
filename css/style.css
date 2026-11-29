@@ -1295,6 +1295,19 @@ button.tstop:hover .szene{border-color:var(--muted)}
    Pixel-Shirts aus assets/pixel/shirts.png (je Stoff vorne | hinten),
    das Emblem aus embleme.png. Der Druck waechst mit dem Shirt (cqw), die
    Tinte ist --tape: hell auf jedem der dunklen Stoffe, in beiden Themen. */
+/* Akku (js/akku.js): ein Versteck fuer muede Tage, nur auf Heute */
+.akku{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;
+  background:rgba(0,0,0,.82);color:var(--tape);text-align:center;cursor:pointer}
+.akku.weg{opacity:0;transition:opacity .6s}
+.akbat{position:relative;width:168px;height:64px;padding:5px;box-sizing:border-box;border:3px solid var(--tape)}
+.akbat i{display:block;height:100%;background:var(--rot);transition:width .09s linear}
+.akbat[data-s="gelb"] i{background:var(--akzent)}
+.akbat[data-s="gruen"] i{background:var(--gruen)}
+.akpol{position:absolute;right:-12px;top:19px;width:7px;height:16px;background:var(--tape)}
+.akpz{font-family:var(--display);font-size:1.75rem;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.akku .roadie{transform:scale(2);margin:14px 0}
+.aksatz{margin:0;max-width:26ch;font-size:1rem;line-height:1.4}
+@media (prefers-reduced-motion:reduce){.akku.weg,.akbat i{transition:none}}
 /* Kuttenansicht: die Weste zum Umdrehen (assets/pixel/kutte.png, doppelt angezeigt) */
 .kv{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 0 14px}
 .kv-buehne{width:260px;height:300px;max-width:100%;perspective:900px}
