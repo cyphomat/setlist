@@ -963,7 +963,7 @@ function rueckwegZeile(liftId) {
    weg ist er mit "Geschafft" und beim Verwerfen. */
 function aktiveWu() { return [...document.querySelectorAll('#warmup .kv.check input')].map((c, i) => (c.checked ? i : -1)).filter(i => i >= 0); }
 function sichereEinheit() { if (session && Array.isArray(session.lifts)) ZW.sichere(ZW.stand(session, { wu: aktiveWu() })); }
-const sichereAlles = () => { sichereEinheit(); sichereKurs(); sichereMosh(); sichereCurls(); };
+const sichereAlles = () => { sichereEinheit(); sichereKurs(); sichereMosh(); sichereCurls(); sichereUnplugged(); sichereMobkurs(); sichereJam(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) sichereAlles(); });
 window.addEventListener('pagehide', sichereAlles);
 
@@ -990,6 +990,15 @@ function renderFortsetzen() {
     const f = ZW.saetze(art, r.stand.daten);
     karten.push({ id, text: t(text, { fertig: f.fertig, gesamt: f.gesamt }), weiter: () => fort(r.stand.daten), weg: () => ZW.loescheArt(art) });
   }
+  const un = ZW.ladeArt('unplugged', new Date());
+  if (un.ok) karten.push({ id: 'unplugged', text: t('zw.unpluggedStand', { n: Math.min(un.stand.daten.index + 1, un.stand.daten.gesamt), gesamt: un.stand.daten.gesamt }),
+    weiter: () => setzeUnpluggedFort(un.stand.daten), weg: () => ZW.loescheArt('unplugged') });
+  const mkr = ZW.ladeArt('mobkurs', new Date());
+  if (mkr.ok) karten.push({ id: 'mobkurs', text: t('zw.mobkursStand', { n: Math.min(mkr.stand.daten.index + 1, mkr.stand.daten.gesamt), gesamt: mkr.stand.daten.gesamt }),
+    weiter: () => setzeMobkursFort(mkr.stand.daten), weg: () => ZW.loescheArt('mobkurs') });
+  const jam = ZW.ladeArt('jam', new Date());
+  if (jam.ok) karten.push({ id: 'jam', text: t('zw.jamStand', { zeit: `${Math.floor(jam.stand.daten.sek / 60)}:${String(jam.stand.daten.sek % 60).padStart(2, '0')}` }),
+    weiter: () => setzeJamFort(jam.stand.daten), weg: () => ZW.loescheArt('jam') });
   box.innerHTML = karten.map(k => `<div class="card fortsetzen" data-zw="${k.id}"><div class="kicker">${escHtml(t('zw.titel'))}</div>
     <p>${escHtml(k.text)}</p>
     <div class="actions"><button type="button" class="btn small" data-zw-weiter="${k.id}">${escHtml(t('zw.fortsetzen'))}</button>
@@ -1094,6 +1103,85 @@ function setzeCurlsFort(d) {
   show('curls');
   cuUhr();
   banner(t('zw.curlsFortgesetzt'), 'ok', 3000);
+}
+
+/** Unplugged, Mobility-Kurs und Jam: der Plan faellt aus Seed (und Datum bzw. Laenge), gesichert ist nur die Stelle. */
+function sichereUnplugged() {
+  if (!upSession || !upAblauf.length || $('up-lauf').hidden) return;
+  ZW.sichereArt('unplugged', { seed: upSession.seed >>> 0, minuten: upMinuten(), leise: upLeise(), index: Math.min(upIndex, upAblauf.length), gesamt: upAblauf.length });
+}
+
+function setzeUnpluggedFort(d) {
+  upStopp();
+  upSeed = d.seed;
+  const session = UP.baueSession({ minuten: d.minuten, seed: d.seed, leise: d.leise, config });
+  const ablauf = UP.ablauf(session);
+  if (!UP.LAENGEN.some(l => l.minuten === d.minuten) || ablauf.length !== d.gesamt || d.index >= ablauf.length) {
+    ZW.loescheArt('unplugged'); renderFortsetzen(); banner(t('zw.passtNicht'), 'err', 6000); return;
+  }
+  localStorage.setItem(UP_LAENGE_KEY, String(d.minuten));
+  localStorage.setItem(UP_LEISE_KEY, d.leise ? '1' : '0');
+  upSession = session;
+  upAblauf = ablauf;
+  upIndex = d.index;
+  renderUnplugged();
+  show('unplugged');
+  $('up-pause').textContent = t('up.pausieren');
+  $('up-plan').hidden = true;
+  $('up-lauf').hidden = false;
+  upZeigeAbschnitt();
+  upTicke();
+  banner(t('zw.unpluggedFortgesetzt'), 'ok', 3000);
+}
+
+function sichereMobkurs() {
+  if (!mkKurs || !mkAblauf.length || !mkDatum || $('mk-lauf').hidden) return;
+  ZW.sichereArt('mobkurs', { seed: mkSeed >>> 0, datum: mkDatum, index: Math.min(mkIndex, mkAblauf.length), gesamt: mkAblauf.length });
+}
+
+function setzeMobkursFort(d) {
+  mkStopp();
+  const kurs = MK.baueKurs({ uebungen: VL.ohneGesperrte(MOBILITY, config), datum: d.datum, seed: d.seed });
+  const ablauf = MK.ablauf(kurs);
+  if (!kurs.teile.length || ablauf.length !== d.gesamt || d.index >= ablauf.length) {
+    ZW.loescheArt('mobkurs'); renderFortsetzen(); banner(t('zw.passtNicht'), 'err', 6000); return;
+  }
+  mkSeed = d.seed;
+  mkDatum = d.datum;
+  mkKurs = kurs;
+  mkAblauf = ablauf;
+  mkIndex = d.index;
+  renderMobKurs();
+  show('mobkurs');
+  $('mk-pause').textContent = t('up.pausieren');
+  $('mk-plan').hidden = true;
+  $('mk-lauf').hidden = false;
+  mkZeigeAbschnitt();
+  mkTicke();
+  banner(t('zw.mobkursFortgesetzt'), 'ok', 3000);
+}
+
+function sichereJam() {
+  if (!wod || $('view-wod').hidden || swSek < 1) return;
+  ZW.sichereArt('jam', { seed: wodSeed >>> 0, teile: wod.teile.map(x => x.id), sek: swSek, zweier: jamZweier ? { ...jamZweier } : null });
+}
+
+function setzeJamFort(d) {
+  const neu = WOD.generateWod(state, d.seed, config, gymGeraete());
+  const ids = neu.teile.map(x => x.id);
+  if (ids.length !== d.teile.length || !ids.every((id, i) => id === d.teile[i])) {
+    ZW.loescheArt('jam'); renderFortsetzen(); banner(t('zw.passtNicht'), 'err', 6000); return;
+  }
+  starteWod(d.seed);
+  swSek = d.sek;
+  $('sw-time').textContent = `${Math.floor(swSek / 60)}:${String(swSek % 60).padStart(2, '0')}`;
+  $('stopwatch').hidden = false;
+  $('wod-finish').disabled = false;
+  jamZweier = d.zweier ? { ...d.zweier } : null;
+  stopUhr();
+  renderZweier();
+  sichereJam();
+  banner(t('zw.jamFortgesetzt'), 'ok', 4000);
 }
 
 function startSession() {
@@ -2047,7 +2135,7 @@ $('mo-reps').oninput = renderMaxoutErgebnis;
 $('mo-save').onclick = speichereMaxout;
 $('rest-minus').onclick = () => verstellePause(-30);
 $('rest-plus').onclick = () => verstellePause(30);
-$('wod-back').onclick = () => { stopUhr(); show('home'); };
+$('wod-back').onclick = () => { stopUhr(); ZW.loescheArt('jam'); show('home'); };
 $('wod-reroll').onclick = () => { starteWod((wodSeed * 7919 + 13) >>> 0); };
 $('wod-finish').onclick = wodAbschliessen;
 $('sw-toggle').onclick = () => swLaeuft ? stopUhr() : startUhr();
@@ -2398,6 +2486,7 @@ function upZeigeAbschnitt() {
   const a = upAblauf[upIndex];
   if (!a) return upFertig();
   upRest = a.sekunden;
+  sichereUnplugged();
   const arbeit = a.art === 'arbeit';
   $('up-buehne').classList.toggle('pause', !arbeit);
   $('up-runde').textContent = t('up.runde', { n: a.runde, gesamt: upSession.runden });
@@ -2433,6 +2522,7 @@ const upStopp = () => { clearInterval(upTimer); upTimer = null; upPausiert = fal
 
 async function upFertig() {
   upStopp();
+  ZW.loescheArt('unplugged');
   $('up-lauf').hidden = true;
   $('up-plan').hidden = false;
 
@@ -2488,7 +2578,7 @@ async function commitUnplugged(log) {
 
 $('go-unplugged').onclick = () => starteUnplugged((Date.now() / 1000) | 0);
 $('up-reroll').onclick = () => starteUnplugged(upSeed + 1);
-$('up-back').onclick = () => { upStopp(); show('home'); };
+$('up-back').onclick = () => { upStopp(); ZW.loescheArt('unplugged'); show('home'); };
 $('up-start').onclick = upStart;
 $('up-weiter').onclick = () => { upIndex++; upZeigeAbschnitt(); };
 $('up-pause').onclick = () => {
@@ -2498,6 +2588,7 @@ $('up-pause').onclick = () => {
 $('up-abbruch').onclick = () => {
   if (!confirm(t('up.abbrechenFrage'))) return;
   upStopp();
+  ZW.loescheArt('unplugged');
   $('up-lauf').hidden = true;
   $('up-plan').hidden = false;
 };
@@ -2506,14 +2597,15 @@ $('up-abbruch').onclick = () => {
    Vier Uebungen, die Uhr fuehrt (js/mobkurs.js). Aufbau und Bedienung wie
    Unplugged; der Ton folgt derselben Voreinstellung (leise: nur Vibration).
    Das Log ist ein ganz normales Mobility-Log, nur mit allen Uebungen.     */
-let mkKurs = null, mkSeed = 0;
+let mkKurs = null, mkSeed = 0, mkDatum = '';
 let mkAblauf = [], mkIndex = 0, mkRest = 0, mkTimer = null, mkPausiert = false;
 
 function starteMobKurs(seed = 0) {
   if (!config) return;
   mkSeed = seed;
   mkStopp();
-  mkKurs = MK.baueKurs({ uebungen: VL.ohneGesperrte(MOBILITY, config), datum: P.ymd(new Date()), seed: mkSeed });
+  mkDatum = P.ymd(new Date());
+  mkKurs = MK.baueKurs({ uebungen: VL.ohneGesperrte(MOBILITY, config), datum: mkDatum, seed: mkSeed });
   $('mk-plan').hidden = false;
   $('mk-lauf').hidden = true;
   renderMobKurs();
@@ -2553,6 +2645,7 @@ function mkZeigeAbschnitt() {
   const a = mkAblauf[mkIndex];
   if (!a) return mkFertig();
   mkRest = a.sekunden;
+  sichereMobkurs();
   const arbeit = a.art === 'arbeit';
   // In der Pause steht schon, was als Naechstes kommt — man legt sich hin, bevor die Uhr laeuft.
   const tl = arbeit ? a.teil : a.naechster.teil;
@@ -2588,6 +2681,7 @@ const mkStopp = () => { clearInterval(mkTimer); mkTimer = null; mkPausiert = fal
 
 async function mkFertig() {
   mkStopp();
+  ZW.loescheArt('mobkurs');
   $('mk-lauf').hidden = true;
   $('mk-plan').hidden = false;
   const kurs = mkKurs;
@@ -2622,7 +2716,7 @@ async function mkFertig() {
 }
 
 $('mk-reroll').onclick = () => starteMobKurs(mkSeed + 1);
-$('mk-back').onclick = () => { mkStopp(); show('home'); };
+$('mk-back').onclick = () => { mkStopp(); ZW.loescheArt('mobkurs'); show('home'); };
 $('mk-start').onclick = mkStart;
 $('mk-bib').onclick = () => { mkStopp(); zeigeBibliothek('Mobility'); };
 $('mk-weiter').onclick = () => { mkIndex++; mkZeigeAbschnitt(); };
@@ -2633,6 +2727,7 @@ $('mk-pause').onclick = () => {
 $('mk-abbruch').onclick = () => {
   if (!confirm(t('up.abbrechenFrage'))) return;
   mkStopp();
+  ZW.loescheArt('mobkurs');
   $('mk-lauf').hidden = true;
   $('mk-plan').hidden = false;
 };
@@ -3640,6 +3735,7 @@ function starteWod(seed) {
   // Neu wuerfeln bleibt zu zweit, aber die Zaehler fangen von vorn an.
   if (jamZweier) jamZweier = WOD.zweierNeu(jamZweier.start);
   swSek = 0; stopUhr();
+  ZW.loescheArt('jam');
   $('sw-time').textContent = '0:00';
   $('wod-finish').disabled = true;
   renderWod();
@@ -3802,6 +3898,7 @@ function startUhr() {
   swTimer = setInterval(() => {
     swSek++;
     $('sw-time').textContent = `${Math.floor(swSek / 60)}:${String(swSek % 60).padStart(2, '0')}`;
+    if (swSek % 15 === 0) sichereJam();
   }, 1000);
   renderWod();
 }
@@ -3811,6 +3908,7 @@ function stopUhr() {
   clearInterval(swTimer);
   $('sw-toggle').textContent = t('wod.weiter');
   if (swSek === 0) $('stopwatch').hidden = true;
+  sichereJam();
   aktualisiereWechsel();
 }
 
@@ -3858,10 +3956,12 @@ function wechselZweier() {
   toene([660]);
   if (navigator.vibrate) navigator.vibrate(80);
   renderZweier();
+  sichereJam();
 }
 
 async function wodAbschliessen() {
   stopUhr();
+  ZW.loescheArt('jam');
   const log = {
     date: P.ymd(new Date()),
     type: 'wod',

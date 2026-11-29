@@ -10,6 +10,11 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.15
+
+### Neu
+- **Unplugged, Mobility-Kurs und Jam überleben einen Absturz.** Wie bei den anderen Einheiten (Krafttraining, Kurs, Mosh Pit, Curls): Auf Heute steht eine Karte „Unfertige Einheit“ mit **Fortsetzen** und **Verwerfen**. Bei Unplugged und Mobility-Kurs fällt der Plan aus Seed (und Datum bzw. Länge und Leise-Wahl), gesichert ist nur die Stelle („Unplugged · Abschnitt 5 von 31“); der laufende Abschnitt beginnt von vorn. Beim Jam sind es Laufzeit und, zu zweit, der Stand der beiden („Jam · Laufzeit 12:30“); die Uhr steht nach dem Fortsetzen und läuft mit „Weiter“. Der Stand liegt nur auf dem Gerät und verschwindet mit Fertig, Abbrechen und Zurück, nach 18 Stunden und wenn der Plan nicht mehr passt (zum Beispiel anderer Ort).
+
 ## 2026-11-29.14
 
 ### Neu
