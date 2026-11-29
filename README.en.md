@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://cyphomat.github.io/setlist/"><img alt="Open app" src="https://img.shields.io/badge/App-open-e8a23d?style=for-the-badge&labelColor=17161b"></a>
-  <img alt="Tests" src="https://img.shields.io/badge/Tests-3811%20green-7fa65c?style=for-the-badge&labelColor=17161b">
+  <img alt="Tests" src="https://img.shields.io/badge/Tests-3842%20green-7fa65c?style=for-the-badge&labelColor=17161b">
   <img alt="Build" src="https://img.shields.io/badge/Build-none-6f93ad?style=for-the-badge&labelColor=17161b">
   <img alt="Dependencies" src="https://img.shields.io/badge/Dependencies-0-a7a3ab?style=for-the-badge&labelColor=17161b">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-c98a4b?style=for-the-badge&labelColor=17161b"></a>
@@ -487,6 +487,7 @@ off under *Backstage → Connections*.
 | `js/signale.js` | Signals in the course: own tone and vibration per step, no speech. |
 | `js/anlaesse.js` | Which seasonal banner applies on which day (date rules, Easter, rank), plus the on-device switch. |
 | `js/kuttenansicht.js` | Vest view: which patches hang on the front and where, position of rocker, patch and rank on the back. |
+| `js/talentansicht.js` | The talents page as HTML: branches, nodes, fork, master, synergies, point sources. |
 | `js/backpatches.js` | Back patches: six big patches from rank, tonnes, final bosses, soundcheck streak and talent tree. |
 | `js/album.js` | Year album: tracks from weeks, song title, length and cover from a hash. |
 | `js/soundcheck.js` | Weekly soundcheck: calendar weeks, when it is due, streak, fader level, cleaning up the input. |
@@ -523,7 +524,7 @@ JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc
 for t in tests/*.test.js; do $JSC --module-file=$t; done
 ```
 
-3811 tests in 49 files. No build, no dependencies.
+3842 tests in 50 files. No build, no dependencies.
 
 ### Browser probes (optional)
 

@@ -41,6 +41,7 @@ import * as PK from './punkte.js';
 import * as AL from './album.js';
 import * as BP from './backpatches.js';
 import * as KV from './kuttenansicht.js';
+import * as TV from './talentansicht.js';
 import * as SI from './sicherung.js';
 
 // Eingebettet in eine fremde Seite (siehe boot.js) startet die App gar nicht
@@ -6656,40 +6657,12 @@ function zeigeTalente() {
   renderTalente();
 }
 
+let talFrisch = null;   // der gerade gekaufte Knoten, kurz hervorgehoben
 function renderTalente() {
   const box = $('talente-body');
   if (!box) return;
   const logs = alleLogs.length ? alleLogs : geladeneLogs();
-  const ts = talentStand(logs), sp = sprache();
-  const alle = new Map(ts.liste.flatMap(a => a.knoten).map(k => [k.id, k]));
-  const haben = new Map(ts.haben.map(h => [h.id, h]));
-  const titel = ts.w.titel.map(n => DR.lokal(n, sp));
-  const knotenHtml = k => {
-    const h = haben.get(k.id), sperre = TA.sperre(k.id, ts.haben, ts.liste, ts.frei);
-    const braucht = [].concat(k.braucht || []).map(id => alle.get(id)).filter(Boolean).map(x => DR.lokal(x.name, sp)).join(` ${t('tal.oder')} `);
-    const status = h ? t('tal.da', { datum: datumLang(h.datum) })
-      : sperre === 'weg' ? t('tal.weg')
-      : sperre === 'braucht' ? t('tal.braucht', { name: braucht })
-      : sperre === 'punkte' ? t('tal.zuWenig') : '';
-    const marke = k.meister ? t('tal.meisterLbl') : k.wahl ? t('tal.wahlLbl') : '';
-    return `<div class="tal-knoten${h ? ' da' : sperre === 'braucht' || sperre === 'weg' ? ' zu' : ''}">
-      ${marke ? `<span class="fine">${escHtml(marke)}</span>` : ''}
-      <b>${escHtml(DR.lokal(k.name, sp))}</b>
-      <p>${escHtml(DR.lokal(k.text, sp))}</p>
-      <span class="fine">${escHtml([h ? '' : t('tal.kosten', { n: k.kosten || 1 }), status].filter(Boolean).join(' · '))}</span>
-      ${sperre === null ? `<button class="btn small" data-talent="${escHtml(k.id)}">${escHtml(t('tal.freischalten', { n: k.kosten || 1 }))}</button>` : ''}
-    </div>`;
-  };
-  const letzte = ts.pk.liste.slice(-5).reverse();
-  box.innerHTML = `<div class="card talente">
-    <div class="tal-zeile"><span class="tal-punkte"><b>${ts.frei}</b> ${escHtml(t('tal.frei'))}</span>
-      <span class="fine">${escHtml(t('tal.verdient', { n: ts.pk.gesamt }))}</span></div>
-    ${titel.length ? `<p class="fine">${escHtml(t('tal.titelZeile', { liste: titel.join(' · ') }))}</p>` : ''}
-    <p class="fine">${escHtml(t('tal.fine'))}</p>
-    ${letzte.length ? `<ul>${letzte.map(p => `<li><span>${escHtml(datumLang(p.datum))} · ${escHtml(t(`tal.q.${p.art}`))}</span><span>+${p.punkte}</span></li>`).join('')}</ul>` : ''}
-  </div>
-  ${ts.liste.map(a => `<h2>${escHtml(astName(a, sp))}</h2><div class="tal-ast">${a.knoten.map(knotenHtml).join('')}</div>`).join('')}
-  <p class="fine">${escHtml(t('tal.endgueltig'))}</p>`;
+  box.innerHTML = TV.talenteHtml(talentStand(logs), { t, lokal: DR.lokal, datum: datumLang, esc: escHtml, sp: sprache(), frisch: talFrisch });
   box.querySelectorAll('[data-talent]').forEach(b => { b.onclick = () => kaufeTalent(b.dataset.talent); });
 }
 
@@ -6708,6 +6681,8 @@ async function kaufeTalent(id) {
   const log = TA.eintrag(id, P.ymd(new Date()));
   alleLogs = logs.concat([log]);
   S.cacheLogs(alleLogs);
+  talFrisch = id;
+  setTimeout(() => { talFrisch = null; renderTalente(); }, 1800);
   renderTalente();
   try { await commit(log); banner(t('tal.erledigt'), 'ok', 2500); }
   catch { S.queue(log); banner(t('msg.keinNetz'), '', 5000); }

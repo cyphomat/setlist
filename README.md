@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://cyphomat.github.io/setlist/"><img alt="App öffnen" src="https://img.shields.io/badge/App-öffnen-e8a23d?style=for-the-badge&labelColor=17161b"></a>
-  <img alt="Tests" src="https://img.shields.io/badge/Tests-3811%20grün-7fa65c?style=for-the-badge&labelColor=17161b">
+  <img alt="Tests" src="https://img.shields.io/badge/Tests-3842%20grün-7fa65c?style=for-the-badge&labelColor=17161b">
   <img alt="Build" src="https://img.shields.io/badge/Build-keiner-6f93ad?style=for-the-badge&labelColor=17161b">
   <img alt="Abhängigkeiten" src="https://img.shields.io/badge/Abhängigkeiten-0-a7a3ab?style=for-the-badge&labelColor=17161b">
   <a href="LICENSE"><img alt="Lizenz: MIT" src="https://img.shields.io/badge/Lizenz-MIT-c98a4b?style=for-the-badge&labelColor=17161b"></a>
@@ -493,6 +493,7 @@ Wiederholungen. Abschaltbar unter *Backstage → Verbindungen*.
 | `js/signale.js` | Signale im Kurs: eigener Ton und eigene Vibration je Schritt, ohne Sprache. |
 | `js/anlaesse.js` | Welcher saisonale Banner an welchem Tag gilt (Datumsregeln, Ostern, Rang), dazu der Schalter auf dem Gerät. |
 | `js/kuttenansicht.js` | Kuttenansicht: welche Aufnäher vorne hängen und wo, Lage von Rocker, Patch und Rang hinten. |
+| `js/talentansicht.js` | Die Talente-Seite als HTML: Äste, Knoten, Weggabelung, Meister, Synergien, Punktequellen. |
 | `js/backpatches.js` | Rückenpatches: sechs große Aufnäher aus Rang, Tonnen, Endgegnern, Soundcheck-Serie und Talentbaum. |
 | `js/album.js` | Jahresalbum: Tracks aus Wochen, Songtitel, Dauer und Cover aus einem Hash. |
 | `js/soundcheck.js` | Wochen-Soundcheck: Kalenderwochen, Fälligkeit, Serie, Faderstand, Bereinigen der Eingaben. |
@@ -529,7 +530,7 @@ JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc
 for t in tests/*.test.js; do $JSC --module-file=$t; done
 ```
 
-3811 Tests in 49 Dateien. Kein Build, keine Abhängigkeiten.
+3842 Tests in 50 Dateien. Kein Build, keine Abhängigkeiten.
 
 ### Browserproben (optional)
 

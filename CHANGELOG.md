@@ -10,6 +10,18 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.2
+
+### Geändert
+- **Talente-Seite als Baum.** Jeder Ast ist eine Spalte mit einem Pfad aus Knoten und Markern (leer, bereit in Stahlblau, gekauft in Bernstein), dazu ein
+  Fortschrittsbalken je Ast. Die Weggabelung steht als gestrichelter Kasten „Wähle einen Weg“ mit „oder“ dazwischen; der nicht gewählte Weg ist durchgestrichen.
+  Der Meister steht am Ende, beschriftet. Ein frisch gekauftes Talent ist kurz umrandet.
+- **Woher die Punkte kommen.** Aufklappbar auf der Talente-Seite: Punkte nach Quelle (Quests, Advent, Glückstage) mit Anzahl.
+- **Synergien als Karten** unter dem Baum: aktiv in Bernstein, sonst gedämpft, mit den beiden Talenten, die sie verbinden.
+- Die Seite wird in `js/talentansicht.js` gezeichnet (rein und getestet); `app.js` reicht nur den Stand und die Texte hinein.
+
+---
+
 ## 2026-11-29.1
 
 ### Neu
