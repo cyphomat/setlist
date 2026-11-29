@@ -1931,3 +1931,24 @@ button.tstop:hover .szene{border-color:var(--muted)}
 .riff-saite.an i{background:var(--akzent)}
 .riff-saite[disabled]{cursor:default}
 .riff-status{min-height:1.6em;margin:10px 0 4px;font-family:var(--mono);letter-spacing:.08em}
+
+/* Scheiben laden (js/scheibenspiel.js): Zielgewicht, Stange mit Scheiben, sieben Knoepfe; Farben nur aus den Tokens, keine Animation */
+.spiel-wahl-knoepfe{display:flex;flex-direction:column;gap:8px}
+#spiel-wahl{max-width:min(380px,calc(100vw - 32px));text-align:center}
+#sl-dialog{max-width:min(380px,calc(100vw - 32px));max-height:calc(100vh - 24px);overflow:auto;text-align:center}
+.sl-ziel{margin:0;font-family:var(--display);font-size:2.5rem;line-height:1.1;color:var(--akzent)}
+.sl-rest{margin-left:12px;font-family:var(--mono);font-size:1rem;color:var(--muted)}
+.sl-zeit{height:6px;margin:6px 0 8px;background:var(--line)}
+.sl-zeit i{display:block;height:100%;width:100%;background:var(--akzent)}
+.sl-stange{display:flex;align-items:center;justify-content:center;height:84px}
+.sl-stab{width:90px;height:8px;background:var(--stahl)}
+.sl-platten{display:flex;align-items:center;gap:2px;min-width:8px}
+.sl-p{display:block;width:10px;background:var(--stahl)}
+.sl-p25{height:80px;background:var(--rot)} .sl-p20{height:70px;background:var(--stahl)} .sl-p15{height:60px;background:var(--akzent)}
+.sl-p10{height:50px;background:var(--gruen)} .sl-p5{height:38px;width:8px;background:var(--fg)} .sl-p2_5{height:28px;width:6px;background:var(--rost)} .sl-p1_25{height:22px;width:5px;background:var(--muted)}
+.sl-knoepfe{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0}
+.sl-aktionen{display:flex;gap:8px;justify-content:center;margin:4px 0 8px}
+.sl-knopf{min-width:0;padding:14px 0;background:var(--panel2);border:1px solid var(--line);border-bottom-width:5px;color:var(--fg);font-family:var(--mono);font-weight:600;cursor:pointer;touch-action:manipulation}
+.sl-k25{border-bottom-color:var(--rot)} .sl-k20{border-bottom-color:var(--stahl)} .sl-k15{border-bottom-color:var(--akzent)} .sl-k10{border-bottom-color:var(--gruen)}
+.sl-k5{border-bottom-color:var(--fg)} .sl-k2_5{border-bottom-color:var(--rost)} .sl-k1_25{border-bottom-color:var(--muted)}
+.sl-knopf[disabled]{opacity:.5;cursor:default}

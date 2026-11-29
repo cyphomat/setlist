@@ -35,6 +35,7 @@ import * as PL from './plektren.js';
 import * as RS from './riffspiel.js';
 import * as GK from './gitarrenton.js';
 import * as RF from './riffs.js';
+import * as SL from './scheibenspiel.js';
 import * as SM from './sammlung.js';
 import * as DR from './drops.js';
 import * as RD from './roadie.js';
@@ -1568,7 +1569,7 @@ function startRest(seconds, wo = 'allg') {
     }
   }, 1000);
 }
-const stopRest = () => { clearInterval(restTimer); $('rest').hidden = true; lagerVerbergen(); riffBeenden(); };
+const stopRest = () => { clearInterval(restTimer); $('rest').hidden = true; lagerVerbergen(); riffBeenden(); slBeenden(); if ($('spiel-wahl').open) $('spiel-wahl').close(); };
 
 /* ---------- Riff nachspielen (riffspiel.js): Minispiel in der Satzpause und am Merch-Stand ----------
    Die Rechnung steht in riffspiel.js; hier nur Anzeige, Ton und Takt der Vorfuehrung.
@@ -1663,7 +1664,10 @@ function riffBeenden() {
   // Die Audio-Sitzung erst zurueckstellen, wenn ein Belohnungs-Riff ausgeklungen ist (und kein neues Spiel laeuft)
   setTimeout(() => { if (!riff) GK.wiedergabeModus(false); }, Math.max(0, riffKlingtBis - Date.now()) + 300);
 }
-$('rest-spiel').onclick = riffStart;
+$('rest-spiel').onclick = () => $('spiel-wahl').showModal();
+$('wahl-riff').onclick = () => { $('spiel-wahl').close(); riffStart(); };
+$('wahl-scheiben').onclick = () => { $('spiel-wahl').close(); slStart(); };
+$('wahl-zu').onclick = () => $('spiel-wahl').close();
 $('riff-zu').onclick = riffBeenden;
 $('riff-ton').onclick = () => {
   try { localStorage.setItem(RIFF_TON, riffTonAn() ? '0' : '1'); } catch { /* ohne Speicher bleibt es beim Ton an */ }
@@ -1694,6 +1698,83 @@ $('riff-dialog').querySelectorAll('.riff-saite').forEach(b => {
       riff.hoeren = true;
       riff.timer = setTimeout(riffVorspielen, 900);
     }
+  });
+});
+
+/* ---------- Scheiben laden (scheibenspiel.js): stilles Minispiel ----------
+   Die Rechnung steht in scheibenspiel.js; hier nur Anzeige und Wanduhr. Kein Ton, kein
+   AudioContext. Der Bestwert gehoert dem Geraet und geht nie in den Log oder den Abgleich. */
+const SL_BEST = 'setlist.scheiben.best';
+let sl = null;   // { stand, start, timer, aus }
+function slBest() { try { return Number(localStorage.getItem(SL_BEST)) || 0; } catch { return 0; } }
+const slZahl = kg => kg.toLocaleString(locale(), { maximumFractionDigits: 2 });
+function slZeichnen() {
+  if (!sl) return;
+  const st = sl.stand;
+  $('sl-ziel').textContent = t('sl.ziel', { kg: slZahl(st.kg) });
+  $('sl-richtig').textContent = tn('sl.richtig', st.richtig);
+  $('sl-best').textContent = t('sl.best', { n: slBest() });
+  $('sl-ist').textContent = t('sl.ist', { kg: slZahl(SL.gewicht(st.beladen)) });
+  $('sl-platten').innerHTML = st.beladen.map(k => `<i class="sl-p sl-p${String(k).replace('.', '_')}"></i>`).join('');
+}
+function slTick() {
+  if (!sl || sl.aus) return;
+  const rest = SL.restMs(sl.stand, performance.now() - sl.start);
+  $('sl-rest').textContent = t('sl.rest', { s: Math.ceil(rest / 1000) });
+  $('sl-balken').style.width = `${(rest / SL.ZEIT_MS) * 100}%`;
+  if (rest <= 0) slAus();
+}
+function slStart() {
+  if (sl) clearInterval(sl.timer);
+  sl = { stand: SL.neu(), start: performance.now(), timer: 0, aus: false };
+  sl.timer = setInterval(slTick, 250);
+  document.querySelectorAll('#sl-dialog .sl-knopf').forEach(b => { b.disabled = false; b.textContent = slZahl(Number(b.dataset.kg)); });
+  $('sl-zurueck').disabled = false;
+  $('sl-nochmal').hidden = true;
+  $('sl-status').textContent = '\u00a0';
+  slZeichnen(); slTick();
+  if (!$('sl-dialog').open) $('sl-dialog').showModal();
+}
+/** Bestwert sichern und melden; ein zweiter Aufruf mit demselben Stand tut nichts. */
+function slAbschluss() {
+  if (!sl) return;
+  const { richtig } = sl.stand, alt = slBest();
+  if (!SL.istRekord(richtig, alt)) return;
+  try { localStorage.setItem(SL_BEST, String(richtig)); } catch { /* ohne Speicher bleibt es beim Spiel */ }
+  banner(tn('sl.rekord', richtig), 'ok');
+}
+/** Die Zeit ist um: Knoepfe aus, Ergebnis zeigen. */
+function slAus() {
+  sl.aus = true; clearInterval(sl.timer);
+  document.querySelectorAll('#sl-dialog .sl-knopf').forEach(b => { b.disabled = true; });
+  $('sl-zurueck').disabled = true;
+  $('sl-rest').textContent = t('sl.rest', { s: 0 });
+  $('sl-balken').style.width = '0%';
+  $('sl-status').textContent = tn('sl.zeit', sl.stand.richtig);
+  $('sl-nochmal').hidden = false;
+  slAbschluss();
+}
+function slBeenden() {
+  if (!sl) return;
+  clearInterval(sl.timer);
+  slAbschluss();
+  sl = null;
+  if ($('sl-dialog').open) $('sl-dialog').close();
+}
+$('sl-zu').onclick = slBeenden;
+$('sl-nochmal').onclick = slStart;
+$('sl-zurueck').onclick = () => { if (!sl || sl.aus) return; sl.stand = SL.zurueck(sl.stand); slZeichnen(); };
+$('sl-dialog').addEventListener('close', slBeenden);
+document.querySelectorAll('#sl-dialog .sl-knopf').forEach(b => {
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (!sl || sl.aus) return;
+    const r = SL.tipp(sl.stand, Number(b.dataset.kg));
+    if (!r.ereignis) return;
+    sl.stand = r.stand;
+    $('sl-status').textContent = r.ereignis === 'richtig' ? t('sl.richtigStatus')
+      : r.ereignis === 'zuviel' ? t('sl.zuviel', { loesung: r.loesung || '' }) : '\u00a0';
+    slZeichnen(); slTick();
   });
 });
 
@@ -7949,9 +8030,10 @@ function sammlung(logs) {
     <div class="bp-wand">${SM.saiten(logs).map((s, i) => karte(s, 'saite', i)).join('')}</div>
     <p class="sm-kopf">${escHtml(t('sm.poster'))}</p>
     <div class="bp-wand">${SM.poster(riffBest()).map((p, i) => karte(p, 'poster', SM.SAITEN.length + i)).join('')}</div>
-    <p><button type="button" id="sm-spielen" class="btn">${escHtml(t('sm.spielen'))}</button></p>
+    <p class="sm-spielen"><button type="button" id="sm-spielen" class="btn">${escHtml(t('sm.spielen'))}</button> <button type="button" id="sm-scheiben" class="btn">${escHtml(t('sm.scheiben'))}</button></p>
     <p class="fine">${escHtml(t('sm.fine'))}</p>`;
   $('sm-spielen').onclick = riffStart;
+  $('sm-scheiben').onclick = slStart;
   sammlungLogs = logs;
 }
 
