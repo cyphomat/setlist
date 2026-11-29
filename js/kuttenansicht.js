@@ -8,6 +8,18 @@
 //
 // Reine Funktionen, kein I/O. Texte stehen in i18n.js (kv.*).
 
+/**
+ * Die Looks der Weste. Reihenfolge = Platz im Bogen assets/pixel/kutte.png (je Look vorne, hinten);
+ * tools/pixel.mjs bricht ab, wenn tools/pixel-kutte.mjs andere Kennungen hat. Nur "denim" gehoert
+ * jedem; die anderen schaltet der Stil-Ast im Talentbaum frei (talente.js, Wirkung `optik`).
+ */
+export const LOOKS = [{ id: 'denim' }, { id: 'dunkel' }, { id: 'schwarz' }, { id: 'patina' }, { id: 'gold' }, { id: 'chrom' }, { id: 'goldkutte' }, { id: 'chromkutte' }];
+export const LOOK_IDS = LOOKS.map(l => l.id);
+export const lookIndex = id => Math.max(0, LOOK_IDS.indexOf(id));
+
+/** Der Look, der hängt: die Wahl, wenn sie freigeschaltet ist, sonst Denim. */
+export const look = (frei = [], wahl = null) => (wahl && frei.includes(wahl) ? wahl : 'denim');
+
 /** Kantenlaenge der Weste im Bild, in Pixeln. Die Anzeige zeigt sie doppelt. */
 export const BREITE = 130, HOEHE = 150;
 /** Ein Aufnaeher im Bogen ist 24x24; angezeigt 48x48 (ganzzahlig, scharf). */

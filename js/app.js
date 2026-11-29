@@ -7426,9 +7426,13 @@ $('umzug').onclick = umziehen;
    Die Weste zum Umdrehen (js/kuttenansicht.js): vorne die neuesten Aufnaeher,
    hinten Rocker, getragener Rueckenpatch und die Szene des Rangs. Gerechnet,
    nicht gespeichert; die Weste ist ein Pixelbild, doppelt angezeigt.        */
-function kutteMini(liste, bpListe, rang) {
+const KV_LOOK_KEY = 'setlist.kutte.look';
+function kvLookWahl() { try { return localStorage.getItem(KV_LOOK_KEY) || null; } catch { return null; } }
+function kvLookMerke(id) { try { localStorage.setItem(KV_LOOK_KEY, id); } catch { /* ohne Speicher bleibt es beim Denim */ } }
+function kutteMini(liste, bpListe, rang, looks = ['denim']) {
   const box = $('merch-kv');
   if (!box) return;
+  const look = KV.look(looks, kvLookWahl());
   const v = KV.vorne(liste, a => M.bildIndex(a) >= 0);
   const hinten = BP.getragen(bpListe, bpWahl());
   const px = (x, y) => `left:${x * 2}px;top:${y * 2}px`;
@@ -7438,7 +7442,7 @@ function kutteMini(liste, bpListe, rang) {
   }).join('');
   const H = KV.HINTEN;
   const rangName = t(`merch.r.${rang.id}`);
-  box.innerHTML = `<div class="kv">
+  box.innerHTML = `<div class="kv" style="--v:${KV.lookIndex(look)};--nl:${KV.LOOKS.length}">
     <div class="kv-buehne"><div class="kv-dreh">
       <div class="kv-seite vorne" role="img" aria-label="${escHtml(t('kv.vorne.bild', { n: v.ids.length }))}">
         ${patches}
@@ -7450,8 +7454,16 @@ function kutteMini(liste, bpListe, rang) {
       </div>
     </div></div>
     <p class="fine kv-zahl">${escHtml(t(v.ids.length ? 'kv.zahl' : 'kv.leer', { n: v.ids.length, gesamt: v.gesamt, rang: rangName }))}</p>
+    ${looks.length > 1 ? `<div class="kv-looks" role="group" aria-label="${escHtml(t('kv.look'))}">${looks.map(id => `<button type="button" class="kv-look" data-look="${id}" aria-pressed="${id === look}">${escHtml(t(`kv.look.${id}`))}</button>`).join('')}</div>` : ''}
     <button type="button" class="btn small kv-wenden" aria-pressed="false">${escHtml(t('kv.wenden'))} ↻</button>
   </div>`;
+  box.querySelectorAll('.kv-look').forEach(b => {
+    b.onclick = () => {
+      kvLookMerke(b.dataset.look);
+      box.querySelector('.kv').style.setProperty('--v', KV.lookIndex(b.dataset.look));
+      box.querySelectorAll('.kv-look').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    };
+  });
   const b = box.querySelector('.kv-wenden');
   b.onclick = () => {
     const hint = box.querySelector('.kv').classList.toggle('gewendet');
@@ -7751,7 +7763,7 @@ function renderMerch(logs) {
   // Rueckenpatches
   const bpListe = BP.rueckenpatches(logs, config, { fahrten, heute, soundchecks });
   rueckenpatches(bpListe);
-  kutteMini(liste, bpListe, M.rang(logs, fahrten));
+  { const ts = talentStand(logs); kutteMini(liste, bpListe, M.rang(logs, fahrten), TA.looks(ts.haben, ts.liste)); }
 
   // Schallplatten
   const s = M.schallplatten(logs);
