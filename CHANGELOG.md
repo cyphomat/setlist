@@ -10,6 +10,18 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.5
+
+### Neu
+- **Vitrine.** Im Merch-Stand unter dem Drop: die seltenen Plektren (episch, die Zugaben und der Lohn der Quests), die du schon hast, groß und an einem Ort, über
+  alle Monate. Mit Fakt und Quelle, wo der Drop sie nennt.
+- **Lieblingsplektrum.** Der Stern an einem verdienten Plektrum (im Drop oder in der Vitrine) macht es zum Lieblingsplektrum: Es steht in der Vitrine vorn, auch
+  wenn es ein gewöhnliches ist. Nur Optik, und die Wahl merkt sich nur dieses Gerät.
+- **Eine Seltenheitsskala** (grau, weiß, grün, blau, lila, gelb) als Farben `--sel-*`, in beiden Themen mit lesbarem Kontrast: gewöhnlich weiß, selten blau,
+  episch lila, die Zugabe gelb; der Lohn einer Quest folgt ihrer Stufe. Plektren tragen sie als Balken, die Quest-Stufen als Schriftfarbe.
+
+---
+
 ## 2026-11-29.4
 
 ### Neu
