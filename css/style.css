@@ -1910,3 +1910,14 @@ button.tstop:hover .szene{border-color:var(--muted)}
 .roadie-kopf:focus-visible{outline:2px solid var(--akzent);outline-offset:2px}
 .roadie-kopf[hidden],.roadie-blase[hidden],#motto[hidden]{display:none}
 @media (prefers-reduced-motion:no-preference){ .roadie-kopf{animation:roadie-atmen 1.4s steps(1) infinite} }
+
+/* Takt halten (js/taktspiel.js): ein Ring im Takt, grosse Tippflaeche; ohne Animation, nur Klassenwechsel */
+.rest .spiel-knopf{margin-top:4px;padding:4px 10px;font-size:.75rem;letter-spacing:.08em}
+#takt-dialog{max-width:min(380px,calc(100vw - 32px));text-align:center}
+.takt-titel{font-family:var(--display);font-size:1.25rem;margin:0 0 4px}
+.takt-zeile{margin:0 0 10px;font-family:var(--display);font-size:1.5rem;color:var(--akzent)}
+.takt-tap{display:flex;align-items:center;justify-content:center;width:100%;height:200px;background:var(--panel2);border:1px solid var(--line);color:var(--fg);cursor:pointer;touch-action:manipulation}
+.takt-ring{width:70px;height:70px;border:6px solid var(--stahl);border-radius:50%;transition:transform .08s,border-color .08s}
+.takt-ring.schlag{border-color:var(--akzent);transform:scale(1.3)}
+.takt-urteil{min-height:1.6em;margin:10px 0 4px;font-family:var(--mono);letter-spacing:.08em}
+@media (prefers-reduced-motion:reduce){.takt-ring{transition:none}}
