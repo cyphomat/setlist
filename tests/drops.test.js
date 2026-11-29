@@ -97,7 +97,8 @@ eq('an einem anderen Tag keine', D.questsErledigtAm(zwoelf, '2026-12-11', '2026-
 
 print('\n--- Quests angesagt (pro Geraet) ---');
 const sp = new Map();
-globalThis.localStorage = { getItem: k => (sp.has(k) ? sp.get(k) : null), setItem: (k, v) => sp.set(k, String(v)) };
+// defineProperty: Deno bringt ein eigenes localStorage mit, das eine Zuweisung verschluckt.
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: { getItem: k => (sp.has(k) ? sp.get(k) : null), setItem: (k, v) => sp.set(k, String(v)) } });
 eq('anfangs nicht angesagt', D.questAngesagt('q-zwoelf'), false);
 D.setzeQuestAngesagt('q-zwoelf'); D.setzeQuestAngesagt('q-zwoelf');
 eq('gemerkt', D.questAngesagt('q-zwoelf'), true);

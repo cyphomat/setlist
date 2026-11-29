@@ -42,6 +42,9 @@ eq('Mobility zaehlt nicht als Training', A.erledigtAm([art(d(2026, 5), 'mobility
 eq('zwei Trainingstage', A.erledigtAm([kraft(d(2026, 5)), art(d(2026, 7), 'wod')], 2026, 3), d(2026, 7));
 eq('zwei Einheiten am selben Tag sind ein Tag', A.erledigtAm([kraft(d(2026, 5)), art(d(2026, 5), 'wod')], 2026, 3), null);
 eq('Unplugged', A.erledigtAm([art(d(2026, 6), 'unplugged')], 2026, 4), d(2026, 6));
+eq('Tuerchen 9: Kettlebell-Kurs', A.erledigtAm([art(d(2026, 9), 'kurs')], 2026, 9), d(2026, 9));
+eq('Tuerchen 9: Mosh Pit, wenn der Kurs durch ist', A.erledigtAm([art(d(2026, 10), 'moshpit')], 2026, 9), d(2026, 10));
+eq('Tuerchen 9: Mobility-Kurs zaehlt nicht', A.erledigtAm([art(d(2026, 9), 'mobility')], 2026, 9), null);
 eq('Check-in ist kein Training', A.erledigtAm([art(d(2026, 6), 'checkin'), art(d(2026, 7), 'checkin')], 2026, 3), null);
 eq('sauber: ein Fehlversuch macht es nicht sauber', A.erledigtAm([kraft(d(2026, 7), false)], 2026, 6), null);
 eq('sauber: alle Saetze klappen', A.erledigtAm([kraft(d(2026, 7), true)], 2026, 6), d(2026, 7));
@@ -108,7 +111,8 @@ eq('nichts Neues, nichts gemeldet', A.neuErledigt(nach, nach, 2026).length, 0);
 
 print('\n--- Aufgemacht pro Geraet ---');
 const speicher = new Map();
-globalThis.localStorage = { getItem: k => (speicher.has(k) ? speicher.get(k) : null), setItem: (k, v) => speicher.set(k, String(v)) };
+// defineProperty: Deno bringt ein eigenes localStorage mit, das eine Zuweisung verschluckt.
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: { getItem: k => (speicher.has(k) ? speicher.get(k) : null), setItem: (k, v) => speicher.set(k, String(v)) } });
 eq('anfangs nichts aufgemacht', A.auf(2026).length, 0);
 A.setzeAuf(2026, 5); A.setzeAuf(2026, 5); A.setzeAuf(2026, 9);
 eq('zweimal dasselbe zaehlt einmal', A.auf(2026).join(), '5,9');

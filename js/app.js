@@ -1956,17 +1956,22 @@ function abschlussSpruch() {
   d.className = 'lager-fertig';
   // Neues Plektrum von heute geht vor, dann der Satz zum Lift, sonst der Fertig-Spruch der Satzpause.
   const heute = P.ymd(new Date());
-  const logs = geladeneLogs();
+  // Die gerade beendete Einheit ist noch nicht geschrieben: hier kommt sie dazu, sonst sieht die Ansage nichts Neues.
+  const vorher = geladeneLogs().filter(l => l !== letzterLog);
+  const logs = letzterLog ? [...vorher, letzterLog] : vorher;
   const neu = PL.plektren(logs, heute).filter(p => p.verdient === heute)
     .map(p => liftNamen()[p.id] || p.id)
     .concat(DR.dropsBis(new Date()).flatMap(dp => DR.dropStand(dp, logs, { wirkungen: talentStand(logs).w }).plektren.filter(p => p.verdient === heute).map(p => DR.lokal(p.name, sprache()))));
-  const tuer = AD.stand(logs, new Date()).tueren.find(x => x.erledigt === heute);
+  const tueren = AD.neuErledigt(vorher, logs, +heute.slice(0, 4));
+  const tuer = tueren[0], fund = tueren.find(n => AD.FUND_TUEREN.includes(n));
   const text = neu.length ? t('rd.neu', { name: neu[0] })
     : PK.glueckstage(logs).includes(heute) ? t('rd.punkt')
-    : tuer ? t('rd.advent', { n: tuer.n })
+    : tuer && !fund ? t('rd.advent', { n: tuer })
     : (letzterLog && (letzterLog.type || 'strength') === 'strength' && Math.random() < 0.5)
       ? roadieText(RD.abschlussSpruch(letzterLog, heute, roadieOpt())) : t(LF.spruchSchluessel('fertig'));
-  d.innerHTML = `<span class="roadie jubel" aria-hidden="true"></span><p class="lager-blase">${escHtml(text)}</p>`;
+  // Ein Fundstueck-Tuerchen bringt auch einen Punkt: das kommt zum Satz dazu, statt das Plektrum zu verdraengen.
+  const satz = fund ? `${text} ${t('rd.adventPunkt', { n: fund })}` : text;
+  d.innerHTML = `<span class="roadie jubel" aria-hidden="true"></span><p class="lager-blase">${escHtml(satz)}</p>`;
   body.append(d);
 }
 
