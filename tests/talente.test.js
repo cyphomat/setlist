@@ -214,4 +214,21 @@ print('\n--- Titel ---');
   eq('ohne Knoten keine Titel', T.wirkungen([], liste).titelListe.length, 0);
 }
 
+print('\n--- Titel dazunehmen ---');
+{
+  const w = T.wirkungen([], liste);
+  const vet = [{ id: 'veteran-2026', name: { de: 'Veteran 2026', en: 'Veteran 2026' } }];
+  const mit = T.titelDazu(w, vet);
+  eq('der Titel kommt dazu', mit.titelListe.map(x => x.id).join(), 'veteran-2026');
+  eq('auch in der Namensliste', mit.titel.length, 1);
+  eq('waehlbar', T.titel(mit, 'veteran-2026').name.de, 'Veteran 2026');
+  eq('das Original bleibt unveraendert', w.titelListe.length, 0);
+  eq('die anderen Wirkungen bleiben', mit.tonnenFaktor, w.tonnenFaktor);
+  eq('doppelt kommt nichts dazu', T.titelDazu(mit, vet).titelListe.length, 1);
+  eq('ohne Titel dasselbe', T.titelDazu(w, []).titelListe.length, 0);
+  eq('kaputte Eintraege stoeren nicht', T.titelDazu(w, [null, {}, { id: 'x' }]).titelListe.length, 0);
+  const hab = T.besitz(['kraft-1'].map(id => eintrag(id, '2026-11-10')), liste);
+  eq('mit Talent-Titeln zusammen', T.titelDazu(T.wirkungen(hab, liste), vet).titelListe.map(x => x.id).join(), 'kraft-1,veteran-2026');
+}
+
 print(`\n========== Gesamt: ${pass} bestanden, ${fail} fehlgeschlagen ==========\n`);

@@ -122,3 +122,17 @@ export function album(alleLogs = [], config = {}, jahr, { heute = new Date(), fa
     }
   };
 }
+
+/**
+ * Die Titel "Veteran <Jahr>": einer fuer jedes Jahr, dessen Album fertig ist (am 31.12. und danach) und
+ * mindestens einen Track hat. Nichts wird gespeichert; wer den Titel traegt, waehlt die Talente-Seite
+ * (talente.js `titelDazu`, app.js). [{ id, jahr, name: { de, en } }], die aeltesten zuerst.
+ */
+export function veteranen(logs = [], config = {}, { heute = new Date(), fahrten = [], soundchecks = [] } = {}) {
+  const heuteTag = ymd(heute), jetzt = Number(heuteTag.slice(0, 4));
+  const jahre = new Set(logs.filter(l => l && l.date && GIG_TYPEN.includes(l.type || 'strength')).map(l => Number(l.date.slice(0, 4)))
+    .concat(fahrten.filter(f => f && f.date).map(f => Number(f.date.slice(0, 4)))));
+  return [...jahre].filter(j => Number.isInteger(j) && (j < jetzt || heuteTag >= `${j}-12-31`)).sort((a, b) => a - b)
+    .filter(j => album(logs, config, j, { heute, fahrten, soundchecks }))
+    .map(j => ({ id: `veteran-${j}`, jahr: j, name: { de: `Veteran ${j}`, en: `Veteran ${j}` } }));
+}
