@@ -10,6 +10,11 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.20
+
+### Geändert
+- **Aus H wird B.** Die fünfte Saite heißt in *Riff nachspielen* und bei den Saiten am Merch-Stand jetzt B statt H, passend zur Gitarrenwelt und zum englischen Text.
+
 ## 2026-11-29.19
 
 ### Neu

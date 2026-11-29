@@ -275,7 +275,7 @@ export const TEXTE = {
     'sm.titel': 'Saiten und Poster',
     'sm.saiten': 'Saiten',
     'sm.poster': 'Poster',
-    'sm.name.e1': 'Hohes e', 'sm.name.h2': 'H-Saite', 'sm.name.g3': 'G-Saite', 'sm.name.d4': 'D-Saite', 'sm.name.a5': 'A-Saite', 'sm.name.e6': 'Tiefes E',
+    'sm.name.e1': 'Hohes e', 'sm.name.h2': 'B-Saite', 'sm.name.g3': 'G-Saite', 'sm.name.d4': 'D-Saite', 'sm.name.a5': 'A-Saite', 'sm.name.e6': 'Tiefes E',
     'sm.name.garage': 'Garagenkonzert', 'sm.name.blitz': 'Blitztour', 'sm.name.schaedel': 'Totenkopf-Tour', 'sm.name.flamme': 'Flammenmeer', 'sm.name.arena': 'Arena-Nacht', 'sm.name.krone': 'Krönung',
     'sm.was.saite': 'An {n} verschiedenen Trainingstagen aufgezogen.',
     'sm.was.poster': 'Ein Riff mit {n} Saiten fehlerfrei nachgespielt.',

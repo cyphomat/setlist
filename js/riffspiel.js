@@ -12,9 +12,9 @@
 export const SAITEN_ZAHL = 6;
 export const START_LAENGE = 3;
 
-/** Tonhoehen der sechs Saiten, tief bis hoch (E A D G H e), eine Oktave ueber der Gitarre, damit ein Handylautsprecher sie spielt. */
+/** Tonhoehen der sechs Saiten, tief bis hoch (E A D G B e), eine Oktave ueber der Gitarre, damit ein Handylautsprecher sie spielt. */
 export const FREQUENZEN = [164.81, 220.0, 293.66, 392.0, 493.88, 659.26];
-export const NAMEN = ['E', 'A', 'D', 'G', 'H', 'e'];
+export const NAMEN = ['E', 'A', 'D', 'G', 'B', 'e'];
 
 const zieh = zufall => Math.min(SAITEN_ZAHL - 1, Math.floor(zufall() * SAITEN_ZAHL));
 
