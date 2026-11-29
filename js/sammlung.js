@@ -4,7 +4,7 @@
 // Trainingstag (`istTraining`) schaltet die naechste Saite frei, auf jedem Geraet
 // gleich. Nichts wird gespeichert.
 //
-// Poster kommen aus dem Minispiel (taktspiel.js). Der Bestwert gehoert nur dem
+// Poster kommen aus dem Minispiel (riffspiel.js). Der Bestwert gehoert nur dem
 // Geraet, also auch die Poster: sie fallen aus ihm und gehen nie in den Log oder
 // den Abgleich.
 //
@@ -26,14 +26,14 @@ export const SAITEN = [
   { id: 'e6', tage: 200 }
 ];
 
-/** Bestwert bei „Takt halten“, ab dem ein Poster an der Wand haengt. */
+/** Bestwert bei „Riff nachspielen“ (laengste Folge in Saiten), ab dem ein Poster an der Wand haengt. */
 export const POSTER = [
-  { id: 'garage', punkte: 15 },
-  { id: 'blitz', punkte: 30 },
-  { id: 'schaedel', punkte: 50 },
-  { id: 'flamme', punkte: 75 },
-  { id: 'arena', punkte: 100 },
-  { id: 'krone', punkte: 150 }
+  { id: 'garage', punkte: 4 },
+  { id: 'blitz', punkte: 6 },
+  { id: 'schaedel', punkte: 8 },
+  { id: 'flamme', punkte: 10 },
+  { id: 'arena', punkte: 13 },
+  { id: 'krone', punkte: 16 }
 ];
 
 export const BILDER_SAITEN = SAITEN.length;

@@ -43,13 +43,13 @@ gleich('Kaputter Log bricht nicht', SM.saiten(null).map(x => x.verdient), [null,
 
 ok('Poster: 0 Punkte, keins', SM.poster(0).every(p => !p.verdient));
 ok('Poster: kaputter Wert', SM.poster('x').every(p => !p.verdient));
-ok('Poster: 15 genau reicht', SM.poster(15)[0].verdient);
-ok('Poster: 14 reicht nicht', !SM.poster(14)[0].verdient);
-eq('Poster: 150 sind alle', SM.poster(150).filter(p => p.verdient).length, 6);
-eq('Poster: Stand wird gekappt', SM.poster(20)[0].ist, 15);
+ok('Poster: 4 genau reicht', SM.poster(4)[0].verdient);
+ok('Poster: 3 reicht nicht', !SM.poster(3)[0].verdient);
+eq('Poster: 16 sind alle', SM.poster(16).filter(p => p.verdient).length, 6);
+eq('Poster: Stand wird gekappt', SM.poster(20)[0].ist, 4);
 
-gleich('Neue Poster bei 10 -> 35', SM.neuePoster(10, 35), ['garage', 'blitz']);
-gleich('Neue Poster bei 35 -> 40', SM.neuePoster(35, 40), []);
+gleich('Neue Poster bei 2 -> 7', SM.neuePoster(2, 7), ['garage', 'blitz']);
+gleich('Neue Poster bei 6 -> 7', SM.neuePoster(6, 7), []);
 gleich('Neue Poster bei 0 -> 200', SM.neuePoster(0, 200).length === 6, true);
 
 print(`\n========== Gesamt: ${pass} bestanden, ${fail} fehlgeschlagen ==========\n`);

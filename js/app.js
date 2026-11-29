@@ -32,7 +32,7 @@ import * as SC from './soundcheck.js';
 import * as ZU from './zusammen.js';
 import * as GT from './gitarren.js';
 import * as PL from './plektren.js';
-import * as TS from './taktspiel.js';
+import * as RS from './riffspiel.js';
 import * as SM from './sammlung.js';
 import * as DR from './drops.js';
 import * as RD from './roadie.js';
@@ -1566,58 +1566,97 @@ function startRest(seconds, wo = 'allg') {
     }
   }, 1000);
 }
-const stopRest = () => { clearInterval(restTimer); $('rest').hidden = true; lagerVerbergen(); taktBeenden(); };
+const stopRest = () => { clearInterval(restTimer); $('rest').hidden = true; lagerVerbergen(); riffBeenden(); };
 
-/* ---------- Takt halten (taktspiel.js): Minispiel in der Satzpause ----------
-   Die Rechnung steht in taktspiel.js; hier nur Anzeige und Tipp-Zeit. Der Bestwert
-   gehoert dem Geraet und geht nie in den Log oder den Abgleich. */
-const TAKT_BEST = 'setlist.takt.best';
-let takt = null;   // { start, stand, raf }
-function taktBest() { try { return Number(localStorage.getItem(TAKT_BEST)) || 0; } catch { return 0; } }
-function taktAnzeige() {
-  $('takt-punkte').textContent = t('takt.punkte', { n: takt ? takt.stand.punkte : 0 });
-  $('takt-best').textContent = t('takt.best', { n: taktBest() });
+/* ---------- Riff nachspielen (riffspiel.js): Minispiel in der Satzpause und am Merch-Stand ----------
+   Die Rechnung steht in riffspiel.js; hier nur Anzeige, Ton und Takt der Vorfuehrung.
+   Der Bestwert gehoert dem Geraet und geht nie in den Log oder den Abgleich. */
+const RIFF_BEST = 'setlist.riff.best';
+let riff = null;   // { stand, timer, hoeren }
+function riffBest() { try { return Number(localStorage.getItem(RIFF_BEST)) || 0; } catch { return 0; } }
+function riffAnzeige() {
+  $('riff-laenge').textContent = t('riff.laenge', { n: riff ? riff.stand.geschafft : 0 });
+  $('riff-best').textContent = t('riff.best', { n: riffBest() });
 }
-function taktTakt() {
-  if (!takt) return;
-  const ring = $('takt-ring'), phase = TS.abweichung(performance.now() - takt.start);
-  ring.classList.toggle('schlag', Math.abs(phase) <= TS.PERFEKT_MS);
-  takt.raf = requestAnimationFrame(taktTakt);
+const riffTasten = () => [...$('riff-dialog').querySelectorAll('.riff-saite')];
+function riffLeuchten(i, an) { riffTasten()[i].classList.toggle('an', an); }
+/** Die Folge vorspielen: Saite fuer Saite leuchten und klingen, dann ist das Nachspielen dran. */
+function riffVorspielen() {
+  if (!riff) return;
+  riff.hoeren = true;
+  $('riff-status').textContent = t('riff.zuhoeren');
+  riffTasten().forEach(b => { b.disabled = true; });
+  const folge = riff.stand.folge, schritt = RS.schrittMs(folge.length);
+  let k = 0;
+  const weiter = () => {
+    if (!riff) return;
+    if (k >= folge.length) {
+      riff.hoeren = false;
+      $('riff-status').textContent = t('riff.dran');
+      riffTasten().forEach(b => { b.disabled = false; });
+      return;
+    }
+    const s = folge[k++];
+    riffLeuchten(s, true); toene([RS.FREQUENZEN[s]], Math.round(schritt * 0.8), 0.25);
+    riff.timer = setTimeout(() => { riffLeuchten(s, false); riff.timer = setTimeout(weiter, schritt * 0.25); }, schritt * 0.75);
+  };
+  riff.timer = setTimeout(weiter, 500);
 }
-function taktStart() {
-  takt = { start: performance.now(), stand: TS.neu(), raf: 0 };
-  $('takt-urteil').textContent = '\u00a0';
-  taktAnzeige();
-  const dlg = $('takt-dialog');
+function riffStart() {
+  clearTimeout(riff && riff.timer);
+  riff = { stand: RS.neu(), timer: 0, hoeren: true };
+  $('riff-nochmal').hidden = true;
+  riffAnzeige();
+  const dlg = $('riff-dialog');
   if (!dlg.open) dlg.showModal();
-  taktTakt();
+  riffVorspielen();
 }
-function taktBeenden() {
-  if (!takt) return;
-  cancelAnimationFrame(takt.raf);
-  const { punkte } = takt.stand;
-  takt = null;
-  const alt = taktBest();
-  if (TS.istRekord(punkte, alt)) {
-    try { localStorage.setItem(TAKT_BEST, String(punkte)); } catch { /* ohne Speicher bleibt es beim Spiel */ }
-    const neue = SM.neuePoster(alt, punkte);
-    banner(neue.length ? t('sm.neuesPoster', { name: t(`sm.name.${neue[neue.length - 1]}`) }) : t('takt.rekord', { n: punkte }), 'ok');
+/** Ende des Spiels (Fehler, Schliessen oder Ende der Pause): Bestwert sichern, Poster melden. */
+function riffAbschluss() {
+  if (!riff) return;
+  clearTimeout(riff.timer);
+  const { geschafft } = riff.stand;
+  const alt = riffBest();
+  if (RS.istRekord(geschafft, alt)) {
+    try { localStorage.setItem(RIFF_BEST, String(geschafft)); } catch { /* ohne Speicher bleibt es beim Spiel */ }
+    const neue = SM.neuePoster(alt, geschafft);
+    banner(neue.length ? t('sm.neuesPoster', { name: t(`sm.name.${neue[neue.length - 1]}`) }) : t('riff.rekord', { n: geschafft }), 'ok');
   }
-  if ($('takt-dialog').open) $('takt-dialog').close();
   // Wurde am Merch-Stand gespielt, haengt ein neues Poster gleich an der Wand
   if (sammlungLogs && $('merch-sammlung').offsetParent) sammlung(sammlungLogs);
 }
-$('rest-spiel').onclick = taktStart;
-$('takt-zu').onclick = taktBeenden;
-$('takt-dialog').addEventListener('close', taktBeenden);
-$('takt-tap').addEventListener('pointerdown', e => {
-  e.preventDefault();
-  if (!takt) return;
-  const r = TS.tipp(takt.stand, performance.now() - takt.start);
-  if (!r.urteil) return;
-  takt.stand = r.stand;
-  $('takt-urteil').textContent = t(`takt.${r.urteil}`);
-  $('takt-punkte').textContent = t('takt.punkte', { n: r.stand.punkte });
+function riffBeenden() {
+  if (!riff) return;
+  riffAbschluss();
+  riff = null;
+  if ($('riff-dialog').open) $('riff-dialog').close();
+}
+$('rest-spiel').onclick = riffStart;
+$('riff-zu').onclick = riffBeenden;
+$('riff-nochmal').onclick = () => { riffAbschluss(); riffStart(); };
+$('riff-dialog').addEventListener('close', riffBeenden);
+$('riff-dialog').querySelectorAll('.riff-saite').forEach(b => {
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (!riff || riff.hoeren || riff.stand.aus) return;
+    const s = Number(b.dataset.s);
+    const r = RS.tipp(riff.stand, s);
+    if (!r.ereignis) return;
+    riff.stand = r.stand;
+    toene([RS.FREQUENZEN[s]], 260, 0.25);
+    riffLeuchten(s, true); setTimeout(() => riffLeuchten(s, false), 180);
+    if (r.ereignis === 'falsch') {
+      $('riff-status').textContent = t('riff.aus');
+      riffTasten().forEach(x => { x.disabled = true; });
+      riffAbschluss();   // Bestwert sofort sichern; "Nochmal" oder Schliessen folgen
+      $('riff-nochmal').hidden = false;
+    } else if (r.ereignis === 'runde') {
+      riffAnzeige();
+      $('riff-status').textContent = t('riff.fertig');
+      riff.hoeren = true;
+      riff.timer = setTimeout(riffVorspielen, 900);
+    }
+  });
 });
 
 /* ============================ Gegner des Tages und Lagerfeuer ============================
@@ -7871,10 +7910,10 @@ function sammlung(logs) {
   box.innerHTML = `<p class="sm-kopf">${escHtml(t('sm.saiten'))}</p>
     <div class="bp-wand">${SM.saiten(logs).map((s, i) => karte(s, 'saite', i)).join('')}</div>
     <p class="sm-kopf">${escHtml(t('sm.poster'))}</p>
-    <div class="bp-wand">${SM.poster(taktBest()).map((p, i) => karte(p, 'poster', SM.SAITEN.length + i)).join('')}</div>
+    <div class="bp-wand">${SM.poster(riffBest()).map((p, i) => karte(p, 'poster', SM.SAITEN.length + i)).join('')}</div>
     <p><button type="button" id="sm-spielen" class="btn">${escHtml(t('sm.spielen'))}</button></p>
     <p class="fine">${escHtml(t('sm.fine'))}</p>`;
-  $('sm-spielen').onclick = taktStart;
+  $('sm-spielen').onclick = riffStart;
   sammlungLogs = logs;
 }
 
