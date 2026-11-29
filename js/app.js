@@ -962,8 +962,9 @@ function rueckwegZeile(liftId) {
    weg ist er mit "Geschafft" und beim Verwerfen. */
 function aktiveWu() { return [...document.querySelectorAll('#warmup .kv.check input')].map((c, i) => (c.checked ? i : -1)).filter(i => i >= 0); }
 function sichereEinheit() { if (session && Array.isArray(session.lifts)) ZW.sichere(ZW.stand(session, { wu: aktiveWu() })); }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { sichereEinheit(); sichereKurs(); } });
-window.addEventListener('pagehide', () => { sichereEinheit(); sichereKurs(); });
+const sichereAlles = () => { sichereEinheit(); sichereKurs(); sichereMosh(); sichereCurls(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) sichereAlles(); });
+window.addEventListener('pagehide', sichereAlles);
 
 /** Die Karten "Unfertige Einheit" oben auf Heute, solange ein gesicherter Stand da ist (Krafttraining, Kurs). */
 function renderFortsetzen() {
@@ -981,6 +982,12 @@ function renderFortsetzen() {
     const d = kurs.stand.daten;
     karten.push({ id: 'kurs', text: d.phase === 'ende' ? t('zw.kursEnde', { woche: d.woche, tag: d.tag }) : t('zw.kursStand', { woche: d.woche, tag: d.tag, schritt: Math.min(d.index + 1, d.schritte), gesamt: d.schritte }),
       weiter: () => setzeKursFort(kurs.stand.daten), weg: () => ZW.loescheArt('kurs') });
+  }
+  for (const [art, id, text, fort] of [['mosh', 'mosh', 'zw.moshStand', d => setzeMoshFort(d)], ['curls', 'curls', 'zw.curlsStand', d => setzeCurlsFort(d)]]) {
+    const r = ZW.ladeArt(art, new Date());
+    if (!r.ok) continue;
+    const f = ZW.saetze(art, r.stand.daten);
+    karten.push({ id, text: t(text, { fertig: f.fertig, gesamt: f.gesamt }), weiter: () => fort(r.stand.daten), weg: () => ZW.loescheArt(art) });
   }
   box.innerHTML = karten.map(k => `<div class="card fortsetzen" data-zw="${k.id}"><div class="kicker">${escHtml(t('zw.titel'))}</div>
     <p>${escHtml(k.text)}</p>
@@ -1045,6 +1052,47 @@ function setzeKursFort(d) {
     kuZeigeSchritt();
   }
   banner(t('zw.kursFortgesetzt'), 'ok', 3000);
+}
+
+/** Mosh Pit und Curls: gesichert wird, sobald ein Satz abgehakt ist (zwischenstand.js, Arten 'mosh' und 'curls'). */
+function sichereMosh() {
+  if (!mpEinheit || $('view-mosh').hidden || !Object.values(mpWerte).some(w => w.erledigt.some(Boolean))) return;
+  ZW.sichereArt('mosh', { saetze: mpEinheit.saetze, gesamt: mpGesamt, werte: mpWerte });
+}
+
+function setzeMoshFort(d) {
+  mpStopp();
+  mpEinheit = MP.naechste(geladeneLogs());
+  const ids = mpEinheit.lifts.map(l => l.id);
+  const passt = mpEinheit.saetze === d.saetze && ids.length === Object.keys(d.werte).length && ids.every(id => d.werte[id]);
+  if (!passt) { mpEinheit = null; ZW.loescheArt('mosh'); renderFortsetzen(); banner(t('zw.passtNicht'), 'err', 6000); return; }
+  mpWerte = {};
+  for (const id of ids) mpWerte[id] = { kg: d.werte[id].kg, reps: d.werte[id].reps, erledigt: [...d.werte[id].erledigt] };
+  mpGesamt = d.gesamt;
+  renderMosh();
+  show('mosh');
+  mpUhr();
+  banner(t('zw.moshFortgesetzt'), 'ok', 3000);
+}
+
+function sichereCurls() {
+  if (!cuEinheit || $('view-curls').hidden || !Object.values(cuWerte).some(w => w.some(Boolean))) return;
+  ZW.sichereArt('curls', { gesamt: cuGesamt, tracks: cuWerte });
+}
+
+function setzeCurlsFort(d) {
+  cuStopp();
+  cuEinheit = CU.einheit(gymGeraete());
+  const ids = cuEinheit.tracks.map(tr => tr.id);
+  const passt = ids.length === Object.keys(d.tracks).length && cuEinheit.tracks.every(tr => d.tracks[tr.id] && d.tracks[tr.id].length === tr.saetze);
+  if (!passt) { cuEinheit = null; ZW.loescheArt('curls'); renderFortsetzen(); banner(t('zw.passtNicht'), 'err', 6000); return; }
+  cuWerte = {};
+  for (const id of ids) cuWerte[id] = [...d.tracks[id]];
+  cuGesamt = d.gesamt;
+  renderCurls();
+  show('curls');
+  cuUhr();
+  banner(t('zw.curlsFortgesetzt'), 'ok', 3000);
 }
 
 function startSession() {
@@ -3176,6 +3224,7 @@ function renderMosh() {
       if (feld === 'kg') { w.kg = Math.max(0, Math.min(KU.KUGEL_MAX, Math.round(wert * 2) / 2)); karte.querySelector('[data-i="kg"]').value = w.kg || ''; }
       else { w.reps = Math.max(1, Math.min(200, Math.round(wert) || 1)); karte.querySelector('[data-i="reps"]').value = w.reps; }
       zeige();
+      sichereMosh();
     };
     karte.querySelectorAll('[data-i]').forEach(f => { f.onchange = () => setze(f.dataset.i, Number(String(f.value).replace(',', '.')) || 0); });
     karte.querySelectorAll('[data-f]').forEach(b => {
@@ -3189,6 +3238,7 @@ function renderMosh() {
         b.setAttribute('aria-pressed', String(w.erledigt[i]));
         if (w.erledigt[i] && w.erledigt.some(x => !x)) mpPauseStart();
         mpUhr();
+        sichereMosh();
       };
     });
   });
@@ -3263,6 +3313,7 @@ async function mpSpeichern() {
     if (ICU.pushAktiv() && ICU.isConfigured()) ICU.queuePush(log);
   } catch { S.queue(log); banner(t('msg.keinNetz'), '', 6000); }
   mpEinheit = null;
+  ZW.loescheArt('mosh');
   renderMoshKnopf();
   zeigeNeueAufnaeher(log, vorherHist);
 }
@@ -3280,7 +3331,7 @@ $('go-mosh').onclick = starteMosh;
 $('mp-back').onclick = () => {
   const angefangen = mpEinheit && Object.values(mpWerte).some(w => w.erledigt.some(Boolean));
   if (angefangen && !confirm(t('mp.abbrechenFrage'))) return;
-  mpStopp(); mpEinheit = null; renderKursKnopf(); show('home');
+  mpStopp(); mpEinheit = null; ZW.loescheArt('mosh'); renderKursKnopf(); show('home');
 };
 $('mp-fertig').onclick = mpSpeichern;
 $('mp-weiter').onclick = () => { mpPause = false; $('mp-leiste').hidden = true; };
@@ -3348,6 +3399,7 @@ function renderCurls() {
         if (werte[k] && werte.some(x => !x)) cuPauseStart(tr.pause);
         cuUhr();
         cuHaarZeigen();
+        sichereCurls();
       };
     });
   });
@@ -3417,6 +3469,7 @@ async function cuSpeichern() {
     banner(t('cu.abgeschlossen'), 'ok');
   } catch { S.queue(log); banner(t('msg.keinNetz'), '', 6000); }
   cuEinheit = null;
+  ZW.loescheArt('curls');
   zeigeNeueAufnaeher(log, vorherHist);
 }
 
@@ -3433,7 +3486,7 @@ $('go-curls').onclick = starteCurls;
 $('cu-back').onclick = () => {
   const angefangen = cuEinheit && Object.values(cuWerte).some(w => w.some(Boolean));
   if (angefangen && !confirm(t('cu.abbrechenFrage'))) return;
-  cuStopp(); cuEinheit = null; show('home');
+  cuStopp(); cuEinheit = null; ZW.loescheArt('curls'); show('home');
 };
 $('cu-fertig').onclick = cuSpeichern;
 $('cu-weiter').onclick = () => { cuPause = false; $('cu-leiste').hidden = true; };

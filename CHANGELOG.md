@@ -10,6 +10,11 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.13
+
+### Neu
+- **Mosh Pit und Curls überleben einen Absturz.** Wie beim Krafttraining und beim Kurs: Der Stand (abgehakte Sätze, Kugeln, Wiederholungen, Zeit) wird bei jedem Satz und beim Verbergen der Seite gesichert, nur auf dem Gerät. Auf Heute steht eine Karte „Unfertige Einheit“ („Mosh Pit · 4 von 9 Sätzen“) mit **Fortsetzen** und **Verwerfen**. Der Stand verschwindet mit Abschließen und Zurück, nach 18 Stunden und wenn er nicht mehr zum geplanten Plan passt. Max-Out bleibt ungeschützt: ein einziges Formular, bei dem sich der Aufwand nicht lohnt.
+
 ## 2026-11-29.12
 
 ### Neu

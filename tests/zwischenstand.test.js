@@ -193,7 +193,7 @@ print('\n--- Kurs: Speicher ---');
   globalThis.localStorage = { getItem: k => (k in speicher ? speicher[k] : null), setItem: (k, v) => { speicher[k] = String(v); }, removeItem: k => { delete speicher[k]; } };
   for (const k of Object.keys(speicher)) delete speicher[k];
   const daten = { phase: 'lauf', woche: 1, tag: 'A', index: 3, schritte: 20, gesamt: 300, kugeln: { swing: 12 }, radWahl: false, geschafft: true, bew: {} };
-  eq('Arten: kurs', Z.ARTEN.join(), 'kurs');
+  eq('Arten: kurs, mosh, curls', Z.ARTEN.join(), 'kurs,mosh,curls');
   eq('anfangs leer', Z.ladeArt('kurs', jetzt).grund, 'leer');
   eq('sichern klappt', Z.sichereArt('kurs', daten, jetzt), true);
   ok('eigener Schluessel, nicht der des Krafttrainings', 'setlist.einheit.kurs' in speicher && !(Z.SCHLUESSEL in speicher));
@@ -203,8 +203,8 @@ print('\n--- Kurs: Speicher ---');
   eq('Roundtrip: Kugel', r.stand.daten.kugeln.swing, 12);
   eq('Roundtrip: Radwahl false bleibt false', r.stand.daten.radWahl, false);
   eq('das Krafttraining ist unberuehrt', Z.lade(jetzt).grund, 'leer');
-  eq('unbekannte Art: nicht sichern', Z.sichereArt('curls', daten, jetzt), false);
-  eq('unbekannte Art: nichts da', Z.ladeArt('curls', jetzt).grund, 'leer');
+  eq('unbekannte Art: nicht sichern', Z.sichereArt('jam', daten, jetzt), false);
+  eq('unbekannte Art: nichts da', Z.ladeArt('jam', jetzt).grund, 'leer');
   eq('kaputte Daten: nicht sichern', Z.sichereArt('kurs', { ...daten, woche: 99 }, jetzt), false);
   eq('18 Stunden: noch gut', Z.ladeArt('kurs', new Date(jetzt.getTime() + 17 * 3600000)).ok, true);
   eq('zu alt: verworfen', Z.ladeArt('kurs', new Date(jetzt.getTime() + 20 * 3600000)).grund, 'alt');
@@ -230,9 +230,76 @@ print('\n--- Kurs: Speicher ---');
   delete globalThis.localStorage;
 }
 
+print('\n--- Mosh Pit ---');
+{
+  const MP = await import('../js/moshpit.js');
+  const echt = MP.naechste([]);
+  const werte = () => Object.fromEntries(echt.lifts.map(l => [l.id, { kg: l.kg || 0, reps: l.reps, erledigt: Array(echt.saetze).fill(false) }]));
+  const mosh = () => ({ saetze: echt.saetze, gesamt: 120, werte: werte() });
+  const mit = f => { const d = mosh(); f(d); return Z.pruefeMosh(d); };
+  ok('der echte Plan besteht den Pruefer', Z.pruefeMosh(mosh()), JSON.stringify(echt));
+  eq('mit abgehakten Saetzen', mit(d => { Object.values(d.werte)[0].erledigt[0] = true; }), true);
+  eq('mit Kugel', mit(d => { Object.values(d.werte)[0].kg = 16; }), true);
+  eq('Kugel zu schwer', mit(d => { Object.values(d.werte)[0].kg = 500; }), false);
+  eq('Kugel negativ', mit(d => { Object.values(d.werte)[0].kg = -2; }), false);
+  eq('Wiederholungen 0', mit(d => { Object.values(d.werte)[0].reps = 0; }), false);
+  eq('Wiederholungen 201', mit(d => { Object.values(d.werte)[0].reps = 201; }), false);
+  eq('Wiederholungen keine ganze Zahl', mit(d => { Object.values(d.werte)[0].reps = 4.5; }), false);
+  eq('Haken: falsche Laenge', mit(d => { Object.values(d.werte)[0].erledigt.pop(); }), false);
+  eq('Haken: keine Wahrheitswerte', mit(d => { Object.values(d.werte)[0].erledigt[0] = 1; }), false);
+  eq('Saetze 0', mit(d => { d.saetze = 0; }), false);
+  eq('Saetze 21', mit(d => { d.saetze = 21; }), false);
+  eq('keine Lifts', mit(d => { d.werte = {}; }), false);
+  eq('zu viele Lifts', mit(d => { d.werte = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`l${i}`, { kg: 8, reps: 5, erledigt: Array(d.saetze).fill(false) }])); }), false);
+  eq('Zeit negativ', mit(d => { d.gesamt = -1; }), false);
+  eq('Zeit unsinnig', mit(d => { d.gesamt = 99999; }), false);
+  eq('kein Objekt', Z.pruefeMosh(null), false);
+  eq('Fortschritt: 0 von allen', (() => { const f = Z.saetze('mosh', mosh()); return `${f.fertig}/${f.gesamt}`; })(), `0/${echt.lifts.length * echt.saetze}`);
+  eq('Fortschritt: ein Satz', (() => { const d = mosh(); Object.values(d.werte)[0].erledigt[1] = true; return Z.saetze('mosh', d).fertig; })(), 1);
+  const speicher2 = {};
+  globalThis.localStorage = { getItem: k => (k in speicher2 ? speicher2[k] : null), setItem: (k, v) => { speicher2[k] = String(v); }, removeItem: k => { delete speicher2[k]; } };
+  eq('sichern', Z.sichereArt('mosh', mosh(), jetzt), true);
+  ok('eigener Schluessel', 'setlist.einheit.mosh' in speicher2 && !('setlist.einheit.kurs' in speicher2));
+  eq('laden', Z.ladeArt('mosh', jetzt).ok, true);
+  eq('Roundtrip', Z.ladeArt('mosh', jetzt).stand.daten.saetze, echt.saetze);
+  eq('kaputte Daten: nicht sichern', Z.sichereArt('mosh', { ...mosh(), saetze: 99 }, jetzt), false);
+  delete globalThis.localStorage;
+}
+
+print('\n--- Curls ---');
+{
+  const CU = await import('../js/curls.js');
+  for (const geraete of [null, ['kurzhantel'], []]) {
+    const e = CU.einheit(geraete);
+    const d = { gesamt: 0, tracks: Object.fromEntries(e.tracks.map(tr => [tr.id, Array(tr.saetze).fill(false)])) };
+    ok(`der echte Plan besteht den Pruefer (Geraete ${JSON.stringify(geraete)}, ${e.tracks.length} Tracks)`, Z.pruefeCurls(d));
+  }
+  const e = CU.einheit(null);
+  const curls = () => ({ gesamt: 300, tracks: Object.fromEntries(e.tracks.map(tr => [tr.id, Array(tr.saetze).fill(false)])) });
+  const mit = f => { const d = curls(); f(d); return Z.pruefeCurls(d); };
+  eq('mit Haken', mit(d => { Object.values(d.tracks)[0][0] = true; }), true);
+  eq('Haken keine Wahrheitswerte', mit(d => { Object.values(d.tracks)[0][0] = 1; }), false);
+  eq('Haken leer', mit(d => { Object.values(d.tracks)[0].length = 0; }), false);
+  eq('Haken zu viele', mit(d => { Object.values(d.tracks)[0] = Array(21).fill(false); d.tracks[Object.keys(d.tracks)[0]] = Array(21).fill(false); }), false);
+  eq('keine Tracks', mit(d => { d.tracks = {}; }), false);
+  eq('zu viele Tracks', mit(d => { d.tracks = Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`t${i}`, [false]])); }), false);
+  eq('Zeit negativ', mit(d => { d.gesamt = -5; }), false);
+  eq('keine Liste als Track', mit(d => { d.tracks.ballade = 'ja'; }), false);
+  eq('kein Objekt', Z.pruefeCurls([]), false);
+  eq('Fortschritt', (() => { const d = curls(); Object.values(d.tracks)[0][0] = true; Object.values(d.tracks)[1][0] = true; return Z.saetze('curls', d).fertig; })(), 2);
+  eq('Gesamt: alle Saetze', Z.saetze('curls', curls()).gesamt, e.tracks.reduce((n, tr) => n + tr.saetze, 0));
+  const speicher3 = {};
+  globalThis.localStorage = { getItem: k => (k in speicher3 ? speicher3[k] : null), setItem: (k, v) => { speicher3[k] = String(v); }, removeItem: k => { delete speicher3[k]; } };
+  eq('sichern', Z.sichereArt('curls', curls(), jetzt), true);
+  eq('laden', Z.ladeArt('curls', jetzt).ok, true);
+  Z.loescheArt('curls');
+  eq('geloescht', Z.ladeArt('curls', jetzt).grund, 'leer');
+  delete globalThis.localStorage;
+}
+
 print('\n--- Texte ---');
 {
-  const keys = ['zw.titel', 'zw.stand', 'zw.fortsetzen', 'zw.verwerfen', 'zw.weg', 'zw.passtNicht', 'zw.fortgesetzt', 'zw.kursStand', 'zw.kursEnde', 'zw.kursFortgesetzt'];
+  const keys = ['zw.titel', 'zw.stand', 'zw.fortsetzen', 'zw.verwerfen', 'zw.weg', 'zw.passtNicht', 'zw.fortgesetzt', 'zw.kursStand', 'zw.kursEnde', 'zw.kursFortgesetzt', 'zw.moshStand', 'zw.curlsStand', 'zw.moshFortgesetzt', 'zw.curlsFortgesetzt'];
   ok('alle Schluessel deutsch und englisch', keys.every(k => TEXTE.de[k] && TEXTE.en[k]));
   ok('gleiche Platzhalter', keys.every(k => (TEXTE.de[k].match(/\{\w+\}/g) || []).sort().join() === (TEXTE.en[k].match(/\{\w+\}/g) || []).sort().join()));
 }
