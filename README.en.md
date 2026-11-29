@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://cyphomat.github.io/setlist/"><img alt="Open app" src="https://img.shields.io/badge/App-open-e8a23d?style=for-the-badge&labelColor=17161b"></a>
-  <img alt="Tests" src="https://img.shields.io/badge/Tests-4315%20green-7fa65c?style=for-the-badge&labelColor=17161b">
+  <img alt="Tests" src="https://img.shields.io/badge/Tests-4364%20green-7fa65c?style=for-the-badge&labelColor=17161b">
   <img alt="Build" src="https://img.shields.io/badge/Build-none-6f93ad?style=for-the-badge&labelColor=17161b">
   <img alt="Dependencies" src="https://img.shields.io/badge/Dependencies-0-a7a3ab?style=for-the-badge&labelColor=17161b">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-c98a4b?style=for-the-badge&labelColor=17161b"></a>
@@ -490,7 +490,7 @@ off under *Backstage → Connections*.
 | `js/talentansicht.js` | The talents page as HTML: branches, nodes, fork, master, synergies, point sources. |
 | `js/vitrine.js` | Showcase: the rare picks you have earned, favourite pick first. |
 | `js/seltenheit.js` | Rarity scale (grey to yellow): which thing falls on which tier. |
-| `js/zwischenstand.js` | Interim state of a running session (strength, course, Mosh Pit, Curls): save, check, resume (this device only). |
+| `js/zwischenstand.js` | Interim state of a running session (strength, course, Mosh Pit, Curls, Unplugged, Mobility course, Jam): save, check, resume (this device only). |
 | `js/akku.js` | A hideaway for tired days: detection, charging steps, line of the day. |
 | `js/backpatches.js` | Back patches: six big patches from rank, tonnes, final bosses, soundcheck streak and talent tree. |
 | `js/album.js` | Year album: tracks from weeks, song title, length and cover from a hash. |
@@ -528,7 +528,7 @@ JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc
 for t in tests/*.test.js; do $JSC --module-file=$t; done
 ```
 
-4315 tests in 54 files. No build, no dependencies.
+4364 tests in 54 files. No build, no dependencies.
 
 ### Browser probes (optional)
 

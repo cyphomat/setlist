@@ -121,7 +121,7 @@ export function loesche() {
   try { localStorage.removeItem(SCHLUESSEL); } catch { /* ohne Speicher gibt es nichts zu loeschen */ }
 }
 
-// ----- Weitere Einheiten: je Art ein eigener Stand (Kettlebell-Kurs, Mosh Pit, Curls; Jam, Unplugged und Mobility-Kurs folgen) -----
+// ----- Weitere Einheiten: je Art ein eigener Stand (Kettlebell-Kurs, Mosh Pit, Curls, Unplugged, Mobility-Kurs, Jam) -----
 //
 // Das Krafttraining (oben) hat seinen eigenen Schluessel. Jede weitere Art liegt unter `setlist.einheit.<art>`
 // in einer Huelle { v, art, gespeichert, daten }; `daten` pruefen die Pruefer unten, jeder mit festen Grenzen.
@@ -129,7 +129,7 @@ export function loesche() {
 // Kugeln und die Bewertung. Den Ablauf rechnet die App beim Fortsetzen neu; passt die Einheit nicht mehr, wird
 // der Stand verworfen. Der laufende Schritt beginnt beim Fortsetzen von vorn.
 
-export const ARTEN = ['kurs', 'mosh', 'curls'];
+export const ARTEN = ['kurs', 'mosh', 'curls', 'unplugged', 'mobkurs', 'jam'];
 const schluesselArt = art => `${SCHLUESSEL}.${art}`;
 
 const objekt = v => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -167,13 +167,38 @@ export function pruefeCurls(d) {
   return schluessel(d.tracks, 12, a => haken(a)) && Object.keys(d.tracks).length >= 1;
 }
 
+const seedOk = v => Number.isInteger(v) && v >= 0 && v <= 4294967295;
+const abschnitt = d => Number.isInteger(d.gesamt) && d.gesamt >= 1 && d.gesamt <= 500 && Number.isInteger(d.index) && d.index >= 0 && d.index <= d.gesamt;
+
+/** Unplugged: der Plan faellt aus Laenge, Seed und Leise-Wahl; gesichert ist dazu die Stelle im Ablauf. */
+export function pruefeUnplugged(d) {
+  return objekt(d) && seedOk(d.seed) && Number.isInteger(d.minuten) && d.minuten >= 1 && d.minuten <= 60 && typeof d.leise === 'boolean' && abschnitt(d);
+}
+
+/** Mobility-Kurs: der Plan faellt aus Datum und Seed; gesichert ist dazu die Stelle im Ablauf. */
+export function pruefeMobkurs(d) {
+  return objekt(d) && seedOk(d.seed) && typeof d.datum === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.datum) && abschnitt(d);
+}
+
+const WER = ['du', 'partner'];
+const zaehler = v => Number.isInteger(v) && v >= 0 && v <= 999;
+
+/** Jam: Seed und Uebungen (zum Wiedererkennen des Plans), die Laufzeit und, zu zweit, der Stand der beiden. */
+export function pruefeJam(d) {
+  if (!objekt(d) || !seedOk(d.seed) || !Number.isInteger(d.sek) || d.sek < 1 || d.sek > 4 * 3600) return false;
+  if (!Array.isArray(d.teile) || d.teile.length < 1 || d.teile.length > 12 || !d.teile.every(x => typeof x === 'string' && x.length > 0 && x.length <= 60)) return false;
+  if (d.zweier === null) return true;
+  const z = d.zweier;
+  return objekt(z) && WER.includes(z.start) && WER.includes(z.dran) && zaehler(z.du) && zaehler(z.partner) && zaehler(z.wechsel);
+}
+
 /** Wie weit ein Stand ist, fuer die Karte: { fertig, gesamt } (Mosh Pit und Curls zaehlen Saetze). */
 export function saetze(art, d) {
   const listen = art === 'mosh' ? Object.values(d.werte).map(w => w.erledigt) : Object.values(d.tracks);
   return { fertig: listen.reduce((n, l) => n + l.filter(Boolean).length, 0), gesamt: listen.reduce((n, l) => n + l.length, 0) };
 }
 
-const PRUEFER = { kurs: pruefeKurs, mosh: pruefeMosh, curls: pruefeCurls };
+const PRUEFER = { kurs: pruefeKurs, mosh: pruefeMosh, curls: pruefeCurls, unplugged: pruefeUnplugged, mobkurs: pruefeMobkurs, jam: pruefeJam };
 
 /** Prueft die Huelle einer Art: { ok: true, stand } oder { ok: false, grund } mit grund 'form' | 'version' | 'alt'. */
 export function pruefeArt(art, roh, jetzt = new Date()) {

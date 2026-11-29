@@ -193,7 +193,7 @@ print('\n--- Kurs: Speicher ---');
   globalThis.localStorage = { getItem: k => (k in speicher ? speicher[k] : null), setItem: (k, v) => { speicher[k] = String(v); }, removeItem: k => { delete speicher[k]; } };
   for (const k of Object.keys(speicher)) delete speicher[k];
   const daten = { phase: 'lauf', woche: 1, tag: 'A', index: 3, schritte: 20, gesamt: 300, kugeln: { swing: 12 }, radWahl: false, geschafft: true, bew: {} };
-  eq('Arten: kurs, mosh, curls', Z.ARTEN.join(), 'kurs,mosh,curls');
+  eq('Arten: sechs', Z.ARTEN.join(), 'kurs,mosh,curls,unplugged,mobkurs,jam');
   eq('anfangs leer', Z.ladeArt('kurs', jetzt).grund, 'leer');
   eq('sichern klappt', Z.sichereArt('kurs', daten, jetzt), true);
   ok('eigener Schluessel, nicht der des Krafttrainings', 'setlist.einheit.kurs' in speicher && !(Z.SCHLUESSEL in speicher));
@@ -297,9 +297,72 @@ print('\n--- Curls ---');
   delete globalThis.localStorage;
 }
 
+print('\n--- Unplugged, Mobility-Kurs, Jam ---');
+{
+  const UP = await import('../js/unplugged.js');
+  const MK = await import('../js/mobkurs.js');
+  const WOD = await import('../js/wod.js');
+  const { MOBILITY } = await import('../js/content.js');
+  for (const l of UP.LAENGEN) for (const leise of [true, false]) {
+    const ab = UP.ablauf(UP.baueSession({ minuten: l.minuten, seed: 7, leise, config: {} }));
+    ok(`Unplugged ${l.minuten} min, leise ${leise}: echter Plan besteht (${ab.length} Abschnitte)`, Z.pruefeUnplugged({ seed: 7, minuten: l.minuten, leise, index: ab.length - 1, gesamt: ab.length }));
+  }
+  const u = (f = {}) => ({ seed: 7, minuten: 15, leise: true, index: 3, gesamt: 16, ...f });
+  eq('Unplugged: gut', Z.pruefeUnplugged(u()), true);
+  eq('Unplugged: Seed negativ', Z.pruefeUnplugged(u({ seed: -1 })), false);
+  eq('Unplugged: Seed zu gross', Z.pruefeUnplugged(u({ seed: 4294967296 })), false);
+  eq('Unplugged: Seed keine ganze Zahl', Z.pruefeUnplugged(u({ seed: 1.5 })), false);
+  eq('Unplugged: Minuten 0', Z.pruefeUnplugged(u({ minuten: 0 })), false);
+  eq('Unplugged: Leise kein Wahrheitswert', Z.pruefeUnplugged(u({ leise: 1 })), false);
+  eq('Unplugged: Index hinter dem Ende', Z.pruefeUnplugged(u({ index: 17 })), false);
+  eq('Unplugged: Index negativ', Z.pruefeUnplugged(u({ index: -1 })), false);
+  eq('Unplugged: Gesamt 0', Z.pruefeUnplugged(u({ gesamt: 0, index: 0 })), false);
+  eq('Unplugged: kein Objekt', Z.pruefeUnplugged(null), false);
+
+  const datum = '2026-11-29';
+  const kurs = MK.baueKurs({ uebungen: MOBILITY, datum, seed: 0 });
+  const mab = MK.ablauf(kurs);
+  ok('Mobility-Kurs: echter Plan besteht (' + mab.length + ' Abschnitte)', Z.pruefeMobkurs({ seed: 0, datum, index: mab.length - 1, gesamt: mab.length }));
+  const m = (f = {}) => ({ seed: 2, datum, index: 1, gesamt: 12, ...f });
+  eq('Mobility-Kurs: gut', Z.pruefeMobkurs(m()), true);
+  eq('Mobility-Kurs: Datum kaputt', Z.pruefeMobkurs(m({ datum: 'heute' })), false);
+  eq('Mobility-Kurs: Seed negativ', Z.pruefeMobkurs(m({ seed: -3 })), false);
+  eq('Mobility-Kurs: Index hinter dem Ende', Z.pruefeMobkurs(m({ index: 13 })), false);
+  eq('Mobility-Kurs: Gesamt zu gross', Z.pruefeMobkurs(m({ gesamt: 501 })), false);
+  eq('Mobility-Kurs: gleicher Plan bei gleichem Datum und Seed', MK.ablauf(MK.baueKurs({ uebungen: MOBILITY, datum, seed: 0 })).length, mab.length);
+
+  const st = { lifts: { squat: { weight: 80 }, bench: { weight: 60 }, row: { weight: 55 }, ohp: { weight: 40 }, deadlift: { weight: 100 } } };
+  const wod = WOD.generateWod(st, 5, {}, null);
+  const ids = wod.teile.map(x => x.id);
+  const j = (f = {}) => ({ seed: 5, teile: ids, sek: 125, zweier: null, ...f });
+  ok('Jam: echter Plan besteht (' + ids.length + ' Teile)', Z.pruefeJam(j()));
+  eq('Jam: derselbe Seed gibt dieselben Teile', WOD.generateWod(st, 5, {}, null).teile.map(x => x.id).join(), ids.join());
+  eq('Jam: zu zweit', Z.pruefeJam(j({ zweier: WOD.zweierWechsel(WOD.zweierNeu('partner')) })), true);
+  eq('Jam: Zeit 0 (noch nicht gestartet)', Z.pruefeJam(j({ sek: 0 })), false);
+  eq('Jam: Zeit unsinnig', Z.pruefeJam(j({ sek: 99999 })), false);
+  eq('Jam: keine Teile', Z.pruefeJam(j({ teile: [] })), false);
+  eq('Jam: Teile keine Strings', Z.pruefeJam(j({ teile: [1, 2] })), false);
+  eq('Jam: Zweier ohne Spieler', Z.pruefeJam(j({ zweier: { start: 'wer', dran: 'du', du: 0, partner: 0, wechsel: 0 } })), false);
+  eq('Jam: Zweier-Zaehler zu gross', Z.pruefeJam(j({ zweier: { start: 'du', dran: 'du', du: 1000, partner: 0, wechsel: 0 } })), false);
+  eq('Jam: Zweier fehlt', Z.pruefeJam(j({ zweier: undefined })), false);
+
+  const sp = {};
+  globalThis.localStorage = { getItem: k => (k in sp ? sp[k] : null), setItem: (k, v) => { sp[k] = String(v); }, removeItem: k => { delete sp[k]; } };
+  for (const [art, daten] of [['unplugged', u()], ['mobkurs', m()], ['jam', j()]]) {
+    eq(`${art}: sichern`, Z.sichereArt(art, daten, jetzt), true);
+    ok(`${art}: eigener Schluessel`, `setlist.einheit.${art}` in sp);
+    eq(`${art}: laden`, Z.ladeArt(art, jetzt).ok, true);
+    eq(`${art}: falsche Art in der Huelle`, (() => { sp['setlist.einheit.' + art] = JSON.stringify({ v: 1, art: 'curls', gespeichert: jetzt.toISOString(), daten }); return Z.ladeArt(art, jetzt).grund; })(), 'form');
+    Z.loescheArt(art);
+    eq(`${art}: geloescht`, Z.ladeArt(art, jetzt).grund, 'leer');
+  }
+  eq('Unplugged: kaputte Daten nicht sichern', Z.sichereArt('unplugged', u({ seed: -1 }), jetzt), false);
+  delete globalThis.localStorage;
+}
+
 print('\n--- Texte ---');
 {
-  const keys = ['zw.titel', 'zw.stand', 'zw.fortsetzen', 'zw.verwerfen', 'zw.weg', 'zw.passtNicht', 'zw.fortgesetzt', 'zw.kursStand', 'zw.kursEnde', 'zw.kursFortgesetzt', 'zw.moshStand', 'zw.curlsStand', 'zw.moshFortgesetzt', 'zw.curlsFortgesetzt'];
+  const keys = ['zw.titel', 'zw.stand', 'zw.fortsetzen', 'zw.verwerfen', 'zw.weg', 'zw.passtNicht', 'zw.fortgesetzt', 'zw.kursStand', 'zw.kursEnde', 'zw.kursFortgesetzt', 'zw.moshStand', 'zw.curlsStand', 'zw.moshFortgesetzt', 'zw.curlsFortgesetzt', 'zw.unpluggedStand', 'zw.mobkursStand', 'zw.jamStand', 'zw.unpluggedFortgesetzt', 'zw.mobkursFortgesetzt', 'zw.jamFortgesetzt'];
   ok('alle Schluessel deutsch und englisch', keys.every(k => TEXTE.de[k] && TEXTE.en[k]));
   ok('gleiche Platzhalter', keys.every(k => (TEXTE.de[k].match(/\{\w+\}/g) || []).sort().join() === (TEXTE.en[k].match(/\{\w+\}/g) || []).sort().join()));
 }
