@@ -164,7 +164,7 @@
   </div>
   <div id="rest" class="rest" hidden>
     <button id="rest-minus" class="tick">−30</button>
-    <span class="mitte"><span class="lbl" data-i18n="ses.pause">UMBAUPAUSE</span><span id="rest-time" class="t">90</span></span>
+    <span class="mitte"><span class="lbl" data-i18n="ses.pause">UMBAUPAUSE</span><span id="rest-time" class="t">90</span><button id="rest-spiel" class="spiel-knopf" data-i18n="takt.knopf">TAKT HALTEN</button></span>
     <button id="rest-plus" class="tick">+30</button>
     <button id="rest-skip" data-i18n="ses.weiter">WEITER</button>
     <div id="lager" class="lager" aria-hidden="true" hidden>
@@ -711,6 +711,15 @@
     Repo — dieselbe Wissensschicht wächst mit dir mit, statt sich bei jedem Neuladen zu wiederholen.</p>
   </div>
 </section>
+
+<dialog id="takt-dialog" aria-labelledby="takt-titel">
+  <p id="takt-titel" class="takt-titel" data-i18n="takt.titel">Takt halten</p>
+  <p class="takt-zeile"><span id="takt-punkte">0</span> <span class="fine" id="takt-best"></span></p>
+  <button id="takt-tap" class="takt-tap" type="button"><span id="takt-ring" class="takt-ring"></span></button>
+  <p id="takt-urteil" class="takt-urteil" aria-live="polite">&nbsp;</p>
+  <p class="fine" data-i18n="takt.hinweis">Tippe im Rhythmus. Das Spiel endet mit der Pause.</p>
+  <button id="takt-zu" class="btn ghost" type="button" data-i18n="takt.zu">Schließen</button>
+</dialog>
 
 <dialog id="pause-dialog">
   <p id="pause-title" data-i18n="pause.titel">Nach der Pause</p>

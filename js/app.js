@@ -32,6 +32,7 @@ import * as SC from './soundcheck.js';
 import * as ZU from './zusammen.js';
 import * as GT from './gitarren.js';
 import * as PL from './plektren.js';
+import * as TS from './taktspiel.js';
 import * as DR from './drops.js';
 import * as RD from './roadie.js';
 import * as AD from './advent.js';
@@ -1564,7 +1565,55 @@ function startRest(seconds, wo = 'allg') {
     }
   }, 1000);
 }
-const stopRest = () => { clearInterval(restTimer); $('rest').hidden = true; lagerVerbergen(); };
+const stopRest = () => { clearInterval(restTimer); $('rest').hidden = true; lagerVerbergen(); taktBeenden(); };
+
+/* ---------- Takt halten (taktspiel.js): Minispiel in der Satzpause ----------
+   Die Rechnung steht in taktspiel.js; hier nur Anzeige und Tipp-Zeit. Der Bestwert
+   gehoert dem Geraet und geht nie in den Log oder den Abgleich. */
+const TAKT_BEST = 'setlist.takt.best';
+let takt = null;   // { start, stand, raf }
+function taktBest() { try { return Number(localStorage.getItem(TAKT_BEST)) || 0; } catch { return 0; } }
+function taktAnzeige() {
+  $('takt-punkte').textContent = t('takt.punkte', { n: takt ? takt.stand.punkte : 0 });
+  $('takt-best').textContent = t('takt.best', { n: taktBest() });
+}
+function taktTakt() {
+  if (!takt) return;
+  const ring = $('takt-ring'), phase = TS.abweichung(performance.now() - takt.start);
+  ring.classList.toggle('schlag', Math.abs(phase) <= TS.PERFEKT_MS);
+  takt.raf = requestAnimationFrame(taktTakt);
+}
+function taktStart() {
+  takt = { start: performance.now(), stand: TS.neu(), raf: 0 };
+  $('takt-urteil').textContent = '\u00a0';
+  taktAnzeige();
+  const dlg = $('takt-dialog');
+  if (!dlg.open) dlg.showModal();
+  taktTakt();
+}
+function taktBeenden() {
+  if (!takt) return;
+  cancelAnimationFrame(takt.raf);
+  const { punkte } = takt.stand;
+  takt = null;
+  if (TS.istRekord(punkte, taktBest())) {
+    try { localStorage.setItem(TAKT_BEST, String(punkte)); } catch { /* ohne Speicher bleibt es beim Spiel */ }
+    banner(t('takt.rekord', { n: punkte }), 'ok');
+  }
+  if ($('takt-dialog').open) $('takt-dialog').close();
+}
+$('rest-spiel').onclick = taktStart;
+$('takt-zu').onclick = taktBeenden;
+$('takt-dialog').addEventListener('close', taktBeenden);
+$('takt-tap').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (!takt) return;
+  const r = TS.tipp(takt.stand, performance.now() - takt.start);
+  if (!r.urteil) return;
+  takt.stand = r.stand;
+  $('takt-urteil').textContent = t(`takt.${r.urteil}`);
+  $('takt-punkte').textContent = t('takt.punkte', { n: r.stand.punkte });
+});
 
 /* ============================ Gegner des Tages und Lagerfeuer ============================
    Beiwerk zur Einheit (lagerfeuer.js rechnet, hier wird gezeichnet): Jeder
