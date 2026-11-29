@@ -10,6 +10,14 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-29.6
+
+### Neu
+- **Titel „Veteran 2026“.** Sobald ein Jahresalbum fertig ist (ab dem 31.12., für jedes Jahr mit mindestens einem Track), schaltet es den Titel „Veteran <Jahr>“ frei.
+  Wählbar auf der Talente-Seite wie die anderen Titel; die Album-Karte sagt, dass er da ist. Nichts wird gespeichert, der Titel fällt aus dem Log.
+
+---
+
 ## 2026-11-29.5
 
 ### Neu

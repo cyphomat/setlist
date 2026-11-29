@@ -6678,10 +6678,21 @@ function setzeTitel(id) { try { if (id) localStorage.setItem(TITEL_KEY, id); els
 /** Der gewaehlte Titel als Text, wenn er freigeschaltet ist, sonst leer. */
 function titelText(w) { const x = TA.titel(w, titelWahl()); return x ? DR.lokal(x.name, sprache()) : ''; }
 
+// "Veteran <Jahr>" aus den fertigen Jahresalben: je Stand einmal gerechnet
+let vetCache = { schluessel: '', liste: [] };
+function veteranenFuer(logs, heute) {
+  const schluessel = [logs.length, P.ymd(heute), soundchecks.length, alleFahrten.length].join('|');
+  if (vetCache.schluessel === schluessel) return vetCache.liste;
+  let liste = [];
+  try { liste = AL.veteranen(logs, config || {}, { heute, fahrten: radFuerMerch(logs), soundchecks }); } catch { liste = []; }
+  vetCache = { schluessel, liste };
+  return liste;
+}
+
 function talentStand(logs, heute = new Date()) {
   const liste = TA.aeste(DR.dropsBis(heute));
   const haben = TA.besitz(logs, liste);
-  const w = TA.wirkungen(haben, liste);
+  const w = TA.titelDazu(TA.wirkungen(haben, liste), veteranenFuer(logs, heute));
   const pk = PK.punkte(logs, heute, w, { aufnaeher: aufnaeherFuerPunkte(logs, heute) });
   return { liste, haben, w, pk, frei: PK.verfuegbar(pk.gesamt, haben) };
 }
@@ -7560,7 +7571,8 @@ function albumHtml(a) {
     <div class="albkopf">${AL.coverSvg(a.cover)}
       <div class="albtt"><b>${escHtml(t('album.name', { jahr: a.jahr }))}</b>
         <span>${escHtml(zeile)}</span>
-        <span class="albstatus">${escHtml(t(a.status === 'fertig' ? 'album.fertig' : 'album.vorschau', { jahr: a.jahr }))}</span></div>
+        <span class="albstatus">${escHtml(t(a.status === 'fertig' ? 'album.fertig' : 'album.vorschau', { jahr: a.jahr }))}</span>
+        ${a.status === 'fertig' ? `<span class="albtitel">${escHtml(t('album.veteran', { jahr: a.jahr }))}</span>` : ''}</div>
     </div>
     <details class="albtracks"><summary>${escHtml(t('album.tracks'))}</summary>
       <ol>${a.tracks.map(k => `<li><span class="albnr">${String(k.nr).padStart(2, '0')}</span>

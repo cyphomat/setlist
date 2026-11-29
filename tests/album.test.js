@@ -70,4 +70,25 @@ const j = JSON.stringify(logs);
 AL.album(logs, config, 2026, { heute });
 eq('die Logs bleiben unveraendert', JSON.stringify(logs), j);
 
+print('\n--- Veteran ---');
+{
+  const hv = d => new Date(`${d}T12:00:00`);
+  const v = (heute, l = logs, extra = {}) => AL.veteranen(l, config, { heute: hv(heute), ...extra });
+  eq('am 31.12. ist das Jahr fertig: Veteran 2026', v('2026-12-31').map(x => x.id).join(), 'veteran-2026');
+  eq('einen Tag vorher noch nicht', v('2026-12-30').length, 0);
+  eq('im Januar danach noch da', v('2027-01-15').map(x => x.id).join(), 'veteran-2026');
+  eq('Name deutsch', v('2027-01-15')[0].name.de, 'Veteran 2026');
+  eq('Name englisch', v('2027-01-15')[0].name.en, 'Veteran 2026');
+  eq('das Jahr steht dabei', v('2027-01-15')[0].jahr, 2026);
+  eq('ohne Logs nichts', v('2027-01-15', []).length, 0);
+  eq('das laufende Jahr zaehlt noch nicht', v('2026-11-15').length, 0);
+  const zwei = [...logs, kraft('2027-03-02'), kraft('2027-03-04')];
+  eq('zwei Jahre, aeltestes zuerst', v('2028-01-10', zwei).map(x => x.id).join(), 'veteran-2026,veteran-2027');
+  eq('das zweite Jahr ist noch nicht fertig', v('2027-10-10', zwei).map(x => x.id).join(), 'veteran-2026');
+  eq('ein Jahr nur mit einer Fahrt zaehlt auch', v('2027-02-01', [], { fahrten: [{ date: '2026-10-07', km: 40, minutes: 90 }] }).map(x => x.id).join(), 'veteran-2026');
+  eq('kaputte Eintraege stoeren nicht', v('2027-01-15', [null, {}, { date: 'x' }, ...logs]).length, 1);
+  const j = JSON.stringify(logs); v('2027-01-15');
+  eq('die Logs bleiben unveraendert', JSON.stringify(logs), j);
+}
+
 print(`\n========== Gesamt: ${pass} bestanden, ${fail} fehlgeschlagen ==========\n`);

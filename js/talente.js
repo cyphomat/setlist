@@ -242,6 +242,15 @@ export function sperre(knotenId, haben = [], liste = BASIS, verfuegbar = 0) {
   return null;
 }
 
+/**
+ * Weitere Titel zu den Wirkungen dazunehmen (etwa "Veteran 2026" aus dem Jahresalbum, album.js): neue
+ * Wirkungen, `w` bleibt unveraendert. Ein Titel mit schon bekannter Kennung kommt nicht doppelt.
+ */
+export function titelDazu(w, extra = []) {
+  const neu = (extra || []).filter(x => x && x.id && x.name && !(w.titelListe || []).some(y => y.id === x.id));
+  return { ...w, titel: [...(w.titel || []), ...neu.map(x => x.name)], titelListe: [...(w.titelListe || []), ...neu.map(x => ({ id: x.id, name: x.name }))] };
+}
+
 /** Der gewaehlte Titel als { id, name }, wenn er freigeschaltet ist, sonst null. */
 export const titel = (w, wahl) => (wahl && (w.titelListe || []).find(x => x.id === wahl)) || null;
 
