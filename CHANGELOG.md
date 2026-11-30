@@ -10,6 +10,14 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-11-30.1
+
+### Neu
+- **In die Cloud sichern.** Unter *Backstage → App → Daten* öffnet der Knopf am Handy das Teilen-Menü: iCloud Drive, Google Drive oder Dropbox, ohne GitHub und ohne neues Konto. Am Rechner wird die Datei heruntergeladen, mit Hinweis, wohin damit. CSV und Strava-Text nehmen denselben Weg.
+
+### Behoben
+- **Teilen nach langem Sammeln.** Gilt der erste Tipp nicht mehr, liegt die Datei bereit und der zweite öffnet das Menü.
+
 ## 2026-11-29.26
 
 ### Geändert

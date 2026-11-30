@@ -52,6 +52,7 @@ import * as VI from './vitrine.js';
 import * as AK from './akku.js';
 import * as ZW from './zwischenstand.js';
 import * as SI from './sicherung.js';
+import * as AU from './ausgabe.js';
 
 // Eingebettet in eine fremde Seite (siehe boot.js) startet die App gar nicht
 // erst — kein Laden, kein Token-Gebrauch. Der throw beendet das Modul hier.
@@ -2381,27 +2382,6 @@ $('export-csv').onclick = exportiereCsv;
  * von eben drin ist; ohne Netz aus dem Zwischenspeicher. Die Datei
  * entsteht im Browser und geht an keinen Dienst.
  */
-/**
- * Eine Datei herausgeben. Als Home-Bildschirm-App auf iOS verpuffen
- * Download-Links; dort fuehrt das Teilen-Blatt zu "In Dateien sichern".
- * Gibt false zurueck, wenn das Teilen abgebrochen wurde.
- */
-async function gibDatei(text, datei, typ) {
-  const blob = new Blob([text], { type: `${typ};charset=utf-8` });
-  const file = typeof File === 'function' ? new File([blob], datei, { type: typ }) : null;
-  if (navigator.standalone === true && file && navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: datei }); }
-    catch (e) { if (e && e.name !== 'AbortError') throw e; return false; }
-    return true;
-  }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = datei; a.rel = 'noopener';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-  return true;
-}
-
 async function exportiereCsv() {
   const knopf = $('export-csv');
   knopf.disabled = true;
@@ -2414,7 +2394,7 @@ async function exportiereCsv() {
       name: (art, id) => art === 'mobility' ? mobilityName(id) : t(art === 'hilfs' ? `hilfs.${id}` : `chk.${id}`),
       kopf: Object.fromEntries(X.SPALTEN.map(sp => [sp, t(`exp.sp.${sp}`)]))
     });
-    if (!(await gibDatei(text, X.dateiname(new Date()), 'text/csv'))) return;
+    if (await AU.gibDatei(AU.baueDatei(text, X.dateiname(new Date()), 'text/csv')) === 'abgebrochen') return;
     banner(t('exp.fertig', { n: X.zeilen(logs, config).length }), 'ok');
   } catch (e) {
     banner(t('exp.fehler', { msg: e.message }), 'err', 5000);
@@ -2468,7 +2448,8 @@ $('done-strava').onclick = async () => {
     banner(t('strava.kopiert'), 'ok', 4500);
   } catch {
     try {
-      if (await gibDatei(text, `setlist-${stravaLog.date}.txt`, 'text/plain')) banner(t('strava.datei'), 'ok', 4500);
+      const datei = AU.baueDatei(text, `setlist-${stravaLog.date}.txt`, 'text/plain');
+      if (await AU.gibDatei(datei) !== 'abgebrochen') banner(t('strava.datei'), 'ok', 4500);
     } catch (e) { banner(t('exp.fehler', { msg: e.message }), 'err', 5000); }
   }
 };
@@ -7886,6 +7867,8 @@ function renderDaten() {
   const zuletzt = letzteSicherung();
   box.innerHTML = `<p class="fine" style="margin-top:0">${escHtml(S.istLokal() ? t('daten.lokal') : t('daten.github', { repo: `${S.getOwner()}/${S.getRepo()}` }))}
     ${escHtml(zuletzt ? t('daten.zuletzt', { datum: datumLang(zuletzt.slice(0, 10)) }) : t('daten.nie'))}</p>`;
+  bereit = null;
+  beschrifteSicherung();
   $('umzug').hidden = S.istLokal();
   $('logout').textContent = t(S.istLokal() ? 'daten.loeschen' : 'bs.logout');
 }
@@ -7897,16 +7880,52 @@ function sicherungZeile(logs) {
   return `<button type="button" class="sc-faellig" id="go-sichern">${escHtml(t('daten.faellig'))} →</button>`;
 }
 
+// Fertige Datei, die auf einen zweiten Tipp wartet: das Sammeln dauerte
+// laenger, als iOS den ersten fuers Teilen gelten laesst.
+let bereit = null;
+
+function beschrifteSicherung() {
+  const knopf = $('sichern');
+  if (!knopf) return;
+  const teilt = AU.teilbar(AU.baueDatei('{}', SI.dateiname(new Date()), 'application/json'));
+  const key = bereit ? 'daten.jetzt' : teilt ? 'daten.teilen' : 'daten.sichern';
+  knopf.dataset.i18n = key;
+  knopf.textContent = t(key);
+  const hinweis = $('sichern-hinweis');
+  hinweis.dataset.i18n = teilt ? 'daten.hinweisTeilen' : 'daten.hinweisLaden';
+  hinweis.textContent = t(hinweis.dataset.i18n);
+}
+
 async function sichere() {
   const knopf = $('sichern');
   if (knopf) knopf.disabled = true;
   try {
-    banner(t('daten.sammle'), '', 0);
-    const dateien = await S.alleDateien(SI.erlaubt);
-    const paket = SI.paket(dateien);
-    if (!(await gibDatei(JSON.stringify(paket, null, 2), SI.dateiname(new Date()), 'application/json'))) return;
+    // Mit fertiger Datei darf bis zum Teilen kein await kommen.
+    const zweiter = !!bereit;
+    let fertig = bereit;
+    bereit = null;
+    if (!fertig) {
+      banner(t('daten.sammle'), '', 0);
+      const dateien = await S.alleDateien(SI.erlaubt);
+      fertig = {
+        datei: AU.baueDatei(JSON.stringify(SI.paket(dateien), null, 2), SI.dateiname(new Date()), 'application/json'),
+        n: dateien.filter(f => SI.istLog(f.path)).length
+      };
+    }
+    const wie = await AU.gibDatei(fertig.datei, { nochmal: !zweiter });
+    if (wie === 'nochmal') {
+      bereit = fertig;
+      beschrifteSicherung();
+      banner(t('daten.nochmal'), '', 8000);
+      return;
+    }
+    if (wie === 'abgebrochen') {
+      banner(t('daten.abgebrochen'), '', 3000);
+      renderDaten();
+      return;
+    }
     try { localStorage.setItem(GESICHERT_KEY, new Date().toISOString()); } catch { /* egal */ }
-    banner(t('daten.gesichert', { n: dateien.filter(f => SI.istLog(f.path)).length }), 'ok');
+    banner(t(wie === 'geteilt' ? 'daten.gesichert' : 'daten.geladen', { n: fertig.n }), 'ok', 5000);
     renderDaten();
     renderAmp();
   } catch (e) {
