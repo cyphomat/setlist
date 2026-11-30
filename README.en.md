@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://cyphomat.github.io/setlist/"><img alt="Open app" src="https://img.shields.io/badge/App-open-e8a23d?style=for-the-badge&labelColor=17161b"></a>
-  <img alt="Tests" src="https://img.shields.io/badge/Tests-4531%20green-7fa65c?style=for-the-badge&labelColor=17161b">
+  <img alt="Tests" src="https://img.shields.io/badge/Tests-4547%20green-7fa65c?style=for-the-badge&labelColor=17161b">
   <img alt="Build" src="https://img.shields.io/badge/Build-none-6f93ad?style=for-the-badge&labelColor=17161b">
   <img alt="Dependencies" src="https://img.shields.io/badge/Dependencies-0-a7a3ab?style=for-the-badge&labelColor=17161b">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-c98a4b?style=for-the-badge&labelColor=17161b"></a>
@@ -28,7 +28,7 @@
 <p align="center">
   <b>1</b> · <a href="https://cyphomat.github.io/setlist/">Open the app</a> and tap <b>Start locally</b>. No account, no sign-up; your programme is set up in a minute.<br>
   <b>2</b> · Add it to your home screen (iPhone: Safari → Share → <i>Add to Home Screen</i>). Then it runs offline and Safari will not clear your data.<br>
-  <b>3</b> · Now and then, download a backup under <i>Backstage → App → Data</i>. That is also how you move to your next device.
+  <b>3</b> · Now and then, back up to your cloud under <i>Backstage → App → Data</i> (iCloud Drive, Google Drive, Dropbox). That is also how you move to your next device.
 </p>
 
 <p align="center">
@@ -390,8 +390,9 @@ app asks the browser to keep the storage persistent. On iPhone this only holds f
 installed app, though: Safari clears the storage of ordinary websites after seven days
 without a visit. So: *Add to Home Screen*.
 
-**Backup and restore.** Under *Backstage → App → Data* you download a backup as a JSON file
-(`setlist-sicherung-YYYY-MM-DD.json`) and restore it on another device or after deleting.
+**Backup and restore.** Under *Backstage → App → Data* you create a backup as a JSON file
+(`setlist-sicherung-YYYY-MM-DD.json`). On a phone it goes through the share sheet to iCloud
+Drive, Google Drive or Dropbox; on a computer you download it. You restore it on another device or after deleting.
 Restoring **adds instead of replacing**: sessions are immutable, so the union of both sides
 is the right answer. The same session never arrives twice, and the app shows how much is new
 first. A different programme in the file is only taken over after asking. The state (working
@@ -499,6 +500,7 @@ off under *Backstage → Connections*.
 | `js/boot.js` | Theme, storage migration and the frame block before first paint. |
 | `js/store.js` | Storage: locally in the browser or in the GitHub repo, same paths; offline buffer. |
 | `js/lokal.js` | Local storage: files in IndexedDB. |
+| `js/ausgabe.js` | Hands out files: share sheet on phones, download elsewhere. |
 | `js/sicherung.js` | Backup and restore as a JSON file, union instead of replace. |
 | `js/intervals.js` | Reads rides and form; writes sessions back. |
 | `js/app.js` | Interface and flow. |
@@ -528,7 +530,7 @@ JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc
 for t in tests/*.test.js; do $JSC --module-file=$t; done
 ```
 
-4531 tests in 58 files. No build, no dependencies.
+4547 tests in 59 files. No build, no dependencies.
 
 ### Browser probes (optional)
 

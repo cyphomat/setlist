@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://cyphomat.github.io/setlist/"><img alt="App öffnen" src="https://img.shields.io/badge/App-öffnen-e8a23d?style=for-the-badge&labelColor=17161b"></a>
-  <img alt="Tests" src="https://img.shields.io/badge/Tests-4531%20grün-7fa65c?style=for-the-badge&labelColor=17161b">
+  <img alt="Tests" src="https://img.shields.io/badge/Tests-4547%20grün-7fa65c?style=for-the-badge&labelColor=17161b">
   <img alt="Build" src="https://img.shields.io/badge/Build-keiner-6f93ad?style=for-the-badge&labelColor=17161b">
   <img alt="Abhängigkeiten" src="https://img.shields.io/badge/Abhängigkeiten-0-a7a3ab?style=for-the-badge&labelColor=17161b">
   <a href="LICENSE"><img alt="Lizenz: MIT" src="https://img.shields.io/badge/Lizenz-MIT-c98a4b?style=for-the-badge&labelColor=17161b"></a>
@@ -28,7 +28,7 @@
 <p align="center">
   <b>1</b> · <a href="https://cyphomat.github.io/setlist/">App öffnen</a> und <b>Lokal starten</b>. Kein Konto, keine Anmeldung; das Programm ist in einer Minute angelegt.<br>
   <b>2</b> · Auf den Home-Bildschirm legen (iPhone: Safari → Teilen → <i>Zum Home-Bildschirm</i>). Dann läuft sie offline, und Safari räumt deine Daten nicht weg.<br>
-  <b>3</b> · Ab und zu unter <i>Backstage → App → Daten</i> eine Sicherung herunterladen. Damit ziehst du auch aufs nächste Gerät um.
+  <b>3</b> · Ab und zu unter <i>Backstage → App → Daten</i> in deine Cloud sichern (iCloud Drive, Google Drive, Dropbox). Damit ziehst du auch aufs nächste Gerät um.
 </p>
 
 <p align="center">
@@ -391,8 +391,9 @@ den Browser, den Speicher dauerhaft zu halten. Auf dem iPhone gilt das aber nur 
 installierte App: Safari räumt den Speicher normaler Webseiten nach sieben Tagen ohne Besuch
 auf. Also *Zum Home-Bildschirm*.
 
-**Sichern und Einlesen.** Unter *Backstage → App → Daten* lädst du eine Sicherung als
-JSON-Datei herunter (`setlist-sicherung-JJJJ-MM-TT.json`) und liest sie auf einem anderen
+**Sichern und Einlesen.** Unter *Backstage → App → Daten* entsteht eine Sicherung als
+JSON-Datei (`setlist-sicherung-JJJJ-MM-TT.json`). Am Handy geht sie über das Teilen-Menü
+nach iCloud Drive, Google Drive oder Dropbox, am Rechner lädst du sie herunter. Du liest sie auf einem anderen
 Gerät oder nach dem Löschen wieder ein. Einlesen **legt dazu, statt zu ersetzen**:
 Einheiten sind unveränderlich, also ist die Vereinigung beider Seiten richtig. Dieselbe
 Einheit kommt nicht doppelt, und vorher zeigt die App, wie viel neu ist. Ein anderes
@@ -505,6 +506,7 @@ Wiederholungen. Abschaltbar unter *Backstage → Verbindungen*.
 | `js/boot.js` | Thema, Speicherumzug und Einbett-Sperre vor dem ersten Bild. |
 | `js/store.js` | Datenspeicher: lokal im Browser oder im GitHub-Repo, dieselben Pfade; Offline-Puffer. |
 | `js/lokal.js` | Die lokale Ablage: Dateien in IndexedDB. |
+| `js/ausgabe.js` | Dateien herausgeben: Teilen-Menü am Handy, sonst Download. |
 | `js/sicherung.js` | Sichern und Einlesen als JSON-Datei, Vereinigung statt Ersetzen. |
 | `js/intervals.js` | Liest Fahrten und Form; schreibt Einheiten zurück. |
 | `js/app.js` | Oberfläche und Ablauf. |
@@ -534,7 +536,7 @@ JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc
 for t in tests/*.test.js; do $JSC --module-file=$t; done
 ```
 
-4531 Tests in 58 Dateien. Kein Build, keine Abhängigkeiten.
+4547 Tests in 59 Dateien. Kein Build, keine Abhängigkeiten.
 
 ### Browserproben (optional)
 
