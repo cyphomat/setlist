@@ -10,6 +10,11 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-12-01.1
+
+### Geändert
+- **Türchen 1 sagt, was zählt.** Statt „Krafteinheit“ steht dort jetzt „5×5 (Workout A oder B)“.
+
 ## 2026-11-30.1
 
 ### Neu
