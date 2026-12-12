@@ -202,6 +202,13 @@ code{background:var(--sunken);color:var(--akzent);padding:2px 6px;border-radius:
 .card ul{list-style:none;padding:0;margin:14px 0 4px}
 .card li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
 .card li span:last-child{font-family:var(--mono);font-weight:700;color:var(--akzent);white-space:nowrap}
+.fundbuch .kicker{margin-top:14px}
+.fundbuch .kicker:first-child{margin-top:0}
+.fundbuch ul{margin:8px 0 0}
+.fundbuch li{align-items:baseline}
+.fundbuch .fund{min-width:0;overflow-wrap:anywhere}
+.fundbuch small{display:block;color:var(--muted);font-size:0.75rem}
+.fundbuch time{font-family:var(--mono);font-size:0.75rem;color:var(--muted);white-space:nowrap}
 
 /* ── Ansage des Tages ─────────────────────────────────────── */
 .directive{margin-top:16px;border-left:3px solid var(--akzent);background:var(--panel);padding:14px 16px}

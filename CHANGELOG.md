@@ -10,6 +10,11 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-12-12.2
+
+### Neu
+- **Das Fundbuch.** Im Merch-Stand unter dem Rang: alles, was das Training freigeschaltet hat, nach Datum. Aufnäher, Patches, Platten, Gitarren, Saiten, Plektren, Ränge und Talente; die letzten fünf sofort, der Rest auf Knopfdruck.
+
 ## 2026-12-12.1
 
 ### Neu

@@ -20,6 +20,9 @@ export const MAX_ZEILEN = 3;      // so viele Auslieferungen zeigt die Karte hoe
 export const MAX_LAENGE = 120;    // Zeichen je Zeile
 
 export const NEU = [
+  { v: '2026-12-12.2',
+    de: ['Fundbuch im Merch-Stand: alles Freigeschaltete nach Datum.'],
+    en: ['Loot log at the merch stand: everything you unlocked, by date.'] },
   { v: '2026-12-12.1',
     de: ['Drops bis April, jeden am Monatsersten. Januar-Quests leichter: 8 Tage, 30 Tonnen.'],
     en: ['Drops through April, each on the 1st. January quests are easier: 8 days, 30 tonnes.'] },
