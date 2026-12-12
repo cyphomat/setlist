@@ -10,6 +10,14 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-12-12.1
+
+### Neu
+- **Drops für Februar bis April 2027.** „Kurzer Monat, lange Stange“, „Auferstehung“ und „Soundcheck fürs Open Air“: je Plektren, Zugabe, zwei Quests und ein Talentknoten. Sie erscheinen am jeweiligen Monatsersten.
+
+### Geändert
+- **Die Januar-Quests sind leichter.** Acht statt zehn Trainingstage, dreißig statt vierzig Tonnen.
+
 ## 2026-12-01.1
 
 ### Geändert

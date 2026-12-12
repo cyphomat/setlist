@@ -60,7 +60,7 @@ eq('und traegt das Datum des letzten', st(14).plektren.find(p => p.stufe === 'z'
 print('\n--- Welcher Drop gilt ---');
 eq('vor dem ersten keiner', D.aktuellerDrop('2026-10-31'), null);
 eq('am Monatsersten der neue', D.aktuellerDrop('2026-11-01').id, '2026-11');
-eq('danach bleibt er', D.aktuellerDrop('2027-03-05').id, DROPS[DROPS.length - 1].id);
+eq('danach bleibt er', D.aktuellerDrop('2027-06-05').id, DROPS[DROPS.length - 1].id);
 eq('Date wird verstanden', D.aktuellerDrop(new Date(2026, 10, 15)).id, '2026-11');
 
 print('\n--- Quests im November ---');
