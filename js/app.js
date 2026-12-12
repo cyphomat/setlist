@@ -50,6 +50,7 @@ import * as TV from './talentansicht.js';
 import * as SEL from './seltenheit.js';
 import * as VI from './vitrine.js';
 import * as AK from './akku.js';
+import * as FB from './fundbuch.js';
 import * as ZW from './zwischenstand.js';
 import * as SI from './sicherung.js';
 import * as AU from './ausgabe.js';
@@ -7130,6 +7131,47 @@ function renderVitrine(logs) {
   bindePlekFav(box, logs);
 }
 
+/* ---------- Fundbuch (fundbuch.js): alles Freigeschaltete nach Datum, gespeichert wird nichts ---------- */
+
+const FUNDBUCH_KURZ = 5;
+
+/** Der Name eines Fundes, je Art aus derselben Quelle wie an seinem Platz im Merch-Stand. */
+function fundName(f, lifte) {
+  const x = f.ref;
+  switch (f.art) {
+    case 'aufnaeher': return patchName(x);
+    case 'rueckenpatch': return t(`bp.name.${x.id}`);
+    case 'platte': return t(`merch.s.${x.id}`);
+    case 'rang': return t(`merch.r.${x.id}`);
+    case 'gitarre': return t(`merch.g.${x.id}`);
+    case 'saite': return t(`sm.name.${x.id}`);
+    case 'gurt': return lifte[x.id] || x.id;
+    default: return DR.lokal(x.name, sprache());
+  }
+}
+
+function renderFundbuch(logs, quellen) {
+  const box = $('merch-fundbuch');
+  const ts = talentStand(logs, quellen.heute);
+  const namen = new Map(ts.liste.flatMap(a => a.knoten).map(k => [k.id, k.name]));
+  const talente = ts.haben.map(h => ({ id: h.id, datum: h.datum, name: namen.get(h.id) }));
+  const funde = FB.fundbuch(logs, { ...quellen, talente, wirkungen: ts.w });
+  if (!funde.length) { box.innerHTML = `<p class="lead">${escHtml(t('fb.leer'))}</p>`; return; }
+  const lifte = liftNamen();
+  const monat = m => new Date(m + '-01T12:00:00').toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
+  const zeigen = fundbuchOffen ? funde : funde.slice(0, FUNDBUCH_KURZ);
+  box.innerHTML = `<div class="card fundbuch">${FB.nachMonaten(zeigen).map(m => `
+      <div class="kicker">${escHtml(monat(m.monat))}</div>
+      <ul>${m.funde.map(f => `<li>
+        <span class="fund"><b>${escHtml(fundName(f, lifte))}</b><small>${escHtml(t(`fb.art.${f.art}`))}</small></span>
+        <time datetime="${escHtml(f.datum)}">${escHtml(datumLang(f.datum))}</time></li>`).join('')}</ul>`).join('')}
+    </div>
+    ${funde.length > FUNDBUCH_KURZ ? `<button type="button" class="btn small" id="fundbuch-mehr" aria-expanded="${fundbuchOffen}">${escHtml(fundbuchOffen ? t('fb.weniger') : t('fb.alle', { n: funde.length }))}</button>` : ''}
+    <p class="fine">${escHtml(t('fb.fine'))}</p>`;
+  const mehr = $('fundbuch-mehr');
+  if (mehr) mehr.onclick = () => { fundbuchOffen = !fundbuchOffen; renderFundbuch(logs, quellen); };
+}
+
 /* ---------- "Neu in Setlist" (neu.js): nach einem Update auf Heute, nie in einer Einheit ----------
    Gemerkt wird nur die gesehene Version, pro Geraet. Wer die App zum ersten Mal oeffnet
    (noch kein Log), hat nichts zu aktualisieren und sieht keine Karte. */
@@ -8297,13 +8339,15 @@ function kugelRangHtml(r) {
   return `<p class="kugelrang"><b>${escHtml(t('merch.kr.titel', { name }))}</b> · ${escHtml(weiter)}</p>`;
 }
 
+let fundbuchOffen = false;   // alle Funde zeigen; beim Oeffnen des Merch-Stands wieder zu
 let rangGewaehlt = null;   // im Merch angesehener Rang; beim Oeffnen wieder der aktuelle
 
 async function zeigeMerch(von = 'home') {
   merchVon = von;
   rangGewaehlt = null;
+  fundbuchOffen = false;
   show('merch');
-  const leeren = () => ['merch-rang', 'merch-monat', 'merch-kv', 'merch-vitrine', 'merch-kutte', 'merch-rueck', 'merch-sammlung', 'merch-platten', 'merch-shirts', 'merch-album', 'merch-bilanz']
+  const leeren = () => ['merch-rang', 'merch-monat', 'merch-fundbuch', 'merch-kv', 'merch-vitrine', 'merch-kutte', 'merch-rueck', 'merch-sammlung', 'merch-platten', 'merch-shirts', 'merch-album', 'merch-bilanz']
     .forEach(id => { $(id).innerHTML = ''; });
   if (!config) {
     leeren();
@@ -8402,6 +8446,7 @@ function renderMerch(logs) {
   // Rueckenpatches
   const bpListe = BP.rueckenpatches(logs, config, { fahrten, heute, soundchecks });
   rueckenpatches(bpListe);
+  renderFundbuch(logs, { heute, fahrten, aufnaeher: liste, rueckenpatches: bpListe });
   sammlung(logs);
   { const ts = talentStand(logs); kutteMini(liste, bpListe, M.rang(logs, fahrten), TA.looks(ts.haben, ts.liste), titelText(ts.w)); }
 
