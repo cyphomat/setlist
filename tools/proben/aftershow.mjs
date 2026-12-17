@@ -1,6 +1,8 @@
 // Browserprobe · Aftershow: Knopf am Jahresalbum, alle Karten durchblaettern, Breiten, Themen, grosse Schrift.
 // Aufruf ueber tools/proben.mjs.
 
+import { readFileSync } from 'node:fs';
+
 import { P, CONFIG, BILDER, verlauf, kontext, ueberlauf, kontraste } from './gemeinsam.mjs';
 
 export default async function ({ browser, pruefe }) {
@@ -35,6 +37,13 @@ export default async function ({ browser, pruefe }) {
     pruefe(`${name}: Zugabe ohne Gewicht`, !/kg → /.test(await p.textContent('#as-karte')));
     const schwach = (await kontraste(p, '#as-karte p, #as-kicker, #as-weiter')).filter(k => k.wert < 4.5);
     pruefe(`${name}: Kontrast ab 4,5`, !schwach.length, JSON.stringify(schwach));
+    // Das Poster: Knopf wird bereit, Datei kommt als PNG im Story-Format.
+    await p.waitForSelector('#as-poster:not([disabled])');
+    const [laden] = await Promise.all([p.waitForEvent('download'), p.click('#as-poster')]);
+    const bild = `${BILDER}poster-${breite}-${theme}.png`;
+    await laden.saveAs(bild);
+    const kopf = readFileSync(bild);
+    pruefe(`${name}: Poster 1080×1920`, kopf.readUInt32BE(16) === 1080 && kopf.readUInt32BE(20) === 1920, laden.suggestedFilename());
     await p.click('#as-weiter');
     pruefe(`${name}: am Ende zu`, !(await p.$('#as-dialog[open]')));
     pruefe(`${name}: keine Seitenfehler`, !fehler.length, fehler.join(' | '));

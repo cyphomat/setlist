@@ -40,6 +40,17 @@ ok('Zukunft zaehlt nicht', karte(AS.aftershow(logs, config, 2026, { heute: new D
 ok('keine Logs, keine Karten', AS.aftershow([], config, 2026, { heute }) === null);
 eq('ab Silvester fertig', AS.aftershow(logs, config, 2026, { heute: new Date('2026-12-31T12:00:00') }).status, 'fertig');
 
+print('\n--- Poster ---');
+const po = a.poster;
+eq('Monate mit Gig, in Reihenfolge', po.monate.map(m => m.monat).join(), '2026-09,2026-10');
+eq('Gigs je Monat', po.monate.map(m => m.gigs).join(), '2,2');
+eq('Summe passt zur Bilanz', po.monate.reduce((s, m) => s + m.gigs, 0), po.gigs);
+eq('Headliner', po.headliner, 'squat');
+eq('Hit', po.hit.weight, 130);
+const mitRad = AS.aftershow(logs, config, 2026, { heute, fahrten: [{ date: '2026-09-28', km: 20 }, { date: '2026-11-01', km: 30 }] }).poster;
+eq('Fahrt am Trainingstag zaehlt nicht doppelt', mitRad.monate.map(m => m.gigs).join(), '2,2,1');
+ok('nichts von der Waage', !/waage|delta|schnitt/.test(JSON.stringify(po)));
+
 print('\n--- Tonnage-Vergleich ---');
 eq('84 t sind 17 Elefanten', AS.vergleich(84).n, 17);
 eq('unter 10 t Kleinwagen', AS.vergleich(6).art, 'kleinwagen');

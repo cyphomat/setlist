@@ -2002,3 +2002,4 @@ button.tstop:hover .szene{border-color:var(--muted)}
 .riff-saite.soll{border-color:var(--gruen)}
 .riff-saite.soll i{background:var(--gruen)}
 #riff-dialog{max-height:calc(100vh - 24px);overflow:auto}
+#as-poster-meldung:empty{display:none}
