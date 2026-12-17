@@ -44,6 +44,7 @@ import * as NEU from './neu.js';
 import * as TA from './talente.js';
 import * as PK from './punkte.js';
 import * as AL from './album.js';
+import * as AF from './aftershow.js';
 import * as BP from './backpatches.js';
 import * as KV from './kuttenansicht.js';
 import * as TV from './talentansicht.js';
@@ -8187,6 +8188,7 @@ function albumHtml(a) {
         <span class="albstatus">${escHtml(t(a.status === 'fertig' ? 'album.fertig' : 'album.vorschau', { jahr: a.jahr }))}</span>
         ${a.status === 'fertig' ? `<span class="albtitel">${escHtml(t('album.veteran', { jahr: a.jahr }))}</span>` : ''}</div>
     </div>
+    <button type="button" class="btn ghost as-start" data-jahr="${a.jahr}">${escHtml(t('as.start', { jahr: a.jahr }))}</button>
     <details class="albtracks"><summary>${escHtml(t('album.tracks'))}</summary>
       <ol>${a.tracks.map(k => `<li><span class="albnr">${String(k.nr).padStart(2, '0')}</span>
         <span class="albt">${escHtml(k.titel)}${k.encore ? ` <i>(${escHtml(t('album.encore'))})</i>` : ''}</span>
@@ -8196,6 +8198,79 @@ function albumHtml(a) {
     </details>
   </article>`;
 }
+
+/* ============================ Aftershow ==============================
+   Das Jahr als Karten zum Durchtippen (js/aftershow.js).              */
+let asShow = null, asNr = 0;
+
+function aftershowStarten(jahr, logs) {
+  asShow = AF.aftershow(logs, config, jahr, { fahrten: radFuerMerch(logs), wellness: waageFuerMerch(), soundchecks });
+  if (!asShow) return;
+  asNr = 0;
+  aftershowZeigen();
+  $('as-dialog').showModal();
+}
+
+/** Inhalt einer Karte: oben die Ueberschrift, gross die Zahl, darunter die Ansage. */
+function aftershowKarte(k) {
+  const zahl = n => n.toLocaleString(locale(), { maximumFractionDigits: 1 });
+  const karte = (kopf, gross, ...zeilen) => `<p class="as-titel">${escHtml(kopf)}</p>
+    <p class="as-gross">${escHtml(gross)}</p>
+    ${zeilen.filter(Boolean).map(z => `<p>${escHtml(z)}</p>`).join('')}`;
+  const liftZeile = h => `${liftName(h.lift)} ${P.fmtWeight(h.weight)} × ${h.reps}`;
+  switch (k.art) {
+    case 'intro':
+      return karte(t('as.intro.kopf'), String(asShow.jahr), t('as.intro.text'));
+    case 'tour':
+      return karte(t('as.tour.kopf'), tn('as.gigs', k.gigs), tn('album.wochen', k.wochen),
+        k.encores ? tn('album.encores', k.encores) : '', k.km ? t('as.tour.km', { km: zahl(k.km) }) : '', t('as.tour.text'));
+    case 'tonnage':
+      return karte(t('as.tonnage.kopf'), `${zahl(k.tonnen)} t`,
+        k.vergleich ? t(`as.tonnage.${k.vergleich.art}`, { n: k.vergleich.n }) : t('as.tonnage.text'));
+    case 'headliner':
+      return karte(t('as.headliner.kopf'), liftName(k.lift), t('as.headliner.saetze', { n: k.saetze }),
+        k.bis ? t('as.headliner.weg', { von: P.fmtWeight(k.von), bis: P.fmtWeight(k.bis) }) : '', t('as.headliner.text'));
+    case 'hit':
+      return karte(t('as.hit.kopf'), `${P.fmtWeight(k.weight)} × ${k.reps}`, liftName(k.lift), datumLang(k.date), t('as.hit.text'));
+    case 'bosse':
+      return karte(t('as.bosse.kopf'), String(k.monate.length), ...k.monate.map(m => `${bossName(m)} · ${monatName(m)}`), t('as.bosse.text'));
+    case 'waage':
+      return karte(t('as.waage.kopf'), `−${zahl(-k.delta)} kg`, t('as.waage.weg', { von: zahl(k.von), bis: zahl(k.bis) }), t('as.waage.text'));
+    case 'zugabe':
+      return karte(t('as.zugabe.kopf'), t('album.name', { jahr: asShow.jahr }), tn('as.gigs', k.gigs),
+        k.tonnen ? `${zahl(k.tonnen)} t` : '', k.hit ? liftZeile(k.hit) : '',
+        k.bosse ? tn('album.bosse', k.bosse) : '', t('as.zugabe.text'));
+    default:
+      return '';
+  }
+}
+
+function aftershowZeigen() {
+  const n = asShow.karten.length, k = asShow.karten[asNr];
+  $('as-kicker').textContent = t('as.kicker', { jahr: asShow.jahr }) +
+    (asShow.status === 'fertig' ? '' : ` · ${t('as.vorschau')}`);
+  $('as-punkte').innerHTML = asShow.karten.map((_, i) => `<i class="${i <= asNr ? 'an' : ''}"></i>`).join('');
+  $('as-karte').innerHTML = aftershowKarte(k);
+  $('as-karte').dataset.art = k.art;
+  $('as-zurueck').disabled = asNr === 0;
+  $('as-weiter').textContent = t(asNr === n - 1 ? 'as.ende' : 'as.weiter');
+}
+
+function aftershowBlaettern(um) {
+  if (!asShow) return;
+  if (asNr + um >= asShow.karten.length) { $('as-dialog').close(); return; }
+  asNr = Math.max(0, asNr + um);
+  aftershowZeigen();
+}
+$('as-weiter').onclick = () => aftershowBlaettern(1);
+$('as-zurueck').onclick = () => aftershowBlaettern(-1);
+$('as-zu').onclick = () => $('as-dialog').close();
+// Tippen auf die Karte blaettert weiter, am letzten Bild bleibt sie stehen.
+$('as-karte').onclick = () => { if (asNr < asShow.karten.length - 1) aftershowBlaettern(1); };
+$('as-dialog').onkeydown = e => {
+  if (e.key === 'ArrowRight') aftershowBlaettern(1);
+  if (e.key === 'ArrowLeft') aftershowBlaettern(-1);
+};
 
 const SHIRT_DATEN = 33;   // was hinten aufs Shirt passt, drei Spalten
 function shirtHtml(tr) {
@@ -8503,6 +8578,9 @@ function renderMerch(logs) {
   $('merch-album').innerHTML = [heute.getFullYear(), heute.getFullYear() - 1]
     .map(j => AL.album(logs, config, j, { heute, fahrten, soundchecks })).filter(Boolean).map(albumHtml).join('')
     || `<p class="lead">${escHtml(t('album.leer'))}</p>`;
+  $('merch-album').querySelectorAll('.as-start').forEach(b => {
+    b.onclick = () => aftershowStarten(Number(b.dataset.jahr), logs);
+  });
 
   // Tour-Bilanz: dieses und letztes Jahr
   const jahr = heute.getFullYear();
