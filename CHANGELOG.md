@@ -10,6 +10,14 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-12-17.1
+
+### Neu
+- **Die Aftershow.** Im Merch-Stand am Jahresalbum: das Jahr als Karten zum Durchtippen — Gigs, Tonnage, Headliner, der Hit, besiegte Endgegner
+  und, wenn es nach unten ging, die Waage. Bis zum 31.12. eine Vorschau. Alles wird aus den Logs gerechnet, nichts gespeichert (`js/aftershow.js`).
+
+---
+
 ## 2026-12-12.2
 
 ### Neu

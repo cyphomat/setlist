@@ -1359,6 +1359,28 @@ button.tstop:hover .szene{border-color:var(--muted)}
 .sm-kopf{margin:12px 0 6px;font-family:var(--mono);font-size:.8125rem;letter-spacing:.08em;color:var(--muted)}
 .bp-karte.offen .bpix{filter:grayscale(1) brightness(.55);opacity:.7}
 .bp-karte .btn{margin-top:6px}
+/* Aftershow: das Jahr als Karten, fast bildschirmfuellend */
+.as-start{margin-top:12px;width:100%}
+#as-dialog{width:min(420px,calc(100vw - 24px));max-width:none;height:min(640px,calc(100dvh - 24px));max-height:none;padding:16px;text-align:center}
+#as-dialog[open]{display:flex;flex-direction:column;gap:12px}
+.as-kopf{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.as-kicker{font-family:var(--mono);font-size:0.75rem;letter-spacing:.18em;text-transform:uppercase;color:var(--akzent);text-align:left}
+.as-punkte{display:flex;gap:4px}
+.as-punkte i{flex:1;height:3px;background:var(--line)}
+.as-punkte i.an{background:var(--akzent)}
+.as-karte{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;cursor:pointer;overflow-wrap:anywhere}
+.as-karte p{margin:0 0 8px;color:var(--muted)}
+.as-karte p:first-child{margin-top:auto}
+.as-karte p:last-child{margin-bottom:auto}
+.as-karte .as-titel{font-family:var(--mono);font-size:0.8125rem;letter-spacing:.14em;text-transform:uppercase;color:var(--fg)}
+.as-karte .as-gross{font-family:var(--display);font-size:clamp(2rem,11vw,3.25rem);line-height:1.1;color:var(--akzent)}
+.as-fuss{display:flex;gap:8px}
+.as-fuss .btn{flex:1;margin:0}
+@media (prefers-reduced-motion:no-preference){
+  .as-karte p{animation:as-auf .35s ease-out both}
+  .as-karte .as-gross{animation-delay:.12s}
+}
+@keyframes as-auf{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 /* Jahresalbum: eine Woche mit Einheit ist ein Track */
 .album{background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:14px;margin:0 0 14px;min-width:0}
 .albkopf{display:flex;gap:14px;align-items:center}
