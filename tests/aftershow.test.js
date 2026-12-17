@@ -37,6 +37,13 @@ ok('ohne Waage keine Gewichtskarte', !karte(a, 'waage'));
 ok('ohne Fahrten keine Kilometer', karte(a, 'tour').km === 0);
 ok('ein Jahr ohne Einheit gibt nichts', AS.aftershow(logs, config, 2025, { heute }) === null);
 ok('Zukunft zaehlt nicht', karte(AS.aftershow(logs, config, 2026, { heute: new Date('2026-10-01T12:00:00') }), 'tour').gigs === 2);
+const tag = s => new Date(`${s}T12:00:00`);
+eq('kein Popup vor Silvester', AS.popupJahr(tag('2026-12-30'), null), null);
+eq('Popup an Silvester', AS.popupJahr(tag('2026-12-31'), null), 2026);
+eq('Popup im Januar fuers alte Jahr', AS.popupJahr(tag('2027-01-15'), null), 2026);
+eq('nur einmal', AS.popupJahr(tag('2027-01-01'), '2026'), null);
+eq('naechstes Jahr wieder', AS.popupJahr(tag('2027-12-31'), '2026'), 2027);
+eq('ab Februar Ruhe', AS.popupJahr(tag('2027-02-01'), null), null);
 ok('keine Logs, keine Karten', AS.aftershow([], config, 2026, { heute }) === null);
 eq('ab Silvester fertig', AS.aftershow(logs, config, 2026, { heute: new Date('2026-12-31T12:00:00') }).status, 'fertig');
 

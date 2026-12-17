@@ -101,6 +101,16 @@ function tourdaten(logs, rad, bosse) {
 }
 
 /**
+ * Welches Jahr beim App-Start von selbst aufgeht: ab Silvester das laufende,
+ * den Januar ueber das alte. Sonst, oder schon gesehen: null.
+ */
+export function popupJahr(heute, gesehen) {
+  const j = heute.getFullYear(), m = heute.getMonth();
+  const jahr = m === 11 && heute.getDate() === 31 ? j : m === 0 ? j - 1 : null;
+  return jahr && Number(gesehen) !== jahr ? jahr : null;
+}
+
+/**
  * Die Karten eines Jahres, oder null ohne eine einzige Einheit darin.
  * Jede Karte: { art, ... }; `art` ist intro, tour, tonnage, headliner, hit, bosse, waage, zugabe.
  */

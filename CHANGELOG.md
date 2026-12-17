@@ -10,6 +10,11 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-12-17.3
+
+### Neu
+- **Die Aftershow kommt von selbst:** Ab dem 31.12. (oder im Januar) geht sie beim ersten Start einmal als Popup auf. Danach wie gehabt am Jahresalbum.
+
 ## 2026-12-17.2
 
 ### Neu
