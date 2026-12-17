@@ -11,6 +11,21 @@ export default async function ({ browser, pruefe }) {
     const d = new Date(2026, 9, 1 + i, 12);
     return { id: P.ymd(d), weight: Math.round((96 - i * 0.08) * 10) / 10 };
   });
+  // Ab Silvester geht sie beim ersten Start von selbst auf, danach nicht mehr.
+  {
+    const { ctx, p, fehler } = await kontext(browser, { logs, config: CONFIG, heute: '2026-12-31', fahrten: [], wellness });
+    const von = await p.waitForSelector('#as-dialog[open]', { timeout: 10000 }).then(() => true, () => false);
+    pruefe('Silvester: Popup beim ersten Start', von);
+    if (von) {
+      await p.click('#as-zu');
+      await p.reload();
+      await p.waitForLoadState('networkidle');
+      await p.waitForTimeout(1500);
+      pruefe('Silvester: beim zweiten Start nicht mehr', !(await p.$('#as-dialog[open]')));
+    }
+    pruefe('Silvester: keine Seitenfehler', !fehler.length, fehler.join(' | '));
+    await ctx.close();
+  }
   for (const [breite, theme, schrift] of [[320, 'dunkel', 'sehrgross'], [390, 'hell', null], [390, 'dunkel', null], [1280, 'dunkel', null]]) {
     const name = `${breite} ${theme}${schrift ? ' sehr groß' : ''}`;
     const { ctx, p, fehler } = await kontext(browser, { logs, config: CONFIG, heute: '2026-12-20', breite, theme, schrift, fahrten: [], wellness });

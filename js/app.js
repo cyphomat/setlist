@@ -207,7 +207,7 @@ async function load() {
   // Startbildschirm zu werfen waere schlimmer als ein Moment Warten.
   if (!$('view-backstage').hidden) zeigeBackstage();
   else if ($('view-history').hidden) show('home');
-  loadIntervals();
+  loadIntervals().finally(aftershowPopup);   // erst danach stehen Rad und Waage
   pruefeUrsprung();
   // Ohne Zwischenspeicher (neues Geraet) die Einheiten einmal im
   // Hintergrund holen — fuer die Monats-Tour im Wochenkopf.
@@ -8249,6 +8249,23 @@ function aftershowStarten(jahr, logs) {
   asPoster = null;
   aftershowZeigen();
   $('as-dialog').showModal();
+}
+
+const AS_GESEHEN = 'setlist.aftershowGesehen';
+
+/** Einmal je Jahr und Geraet, nur auf Home und nie ueber einen anderen Dialog. */
+async function aftershowPopup() {
+  const jahr = AF.popupJahr(new Date(), localStorage.getItem(AS_GESEHEN));
+  if (!jahr) return;
+  let logs;
+  try {
+    logs = await S.readAllLogs();
+  } catch {
+    return;   // ohne Netz beim naechsten Start
+  }
+  if ($('view-home').hidden || document.querySelector('dialog[open]')) return;
+  aftershowStarten(jahr, logs);
+  if ($('as-dialog').open) localStorage.setItem(AS_GESEHEN, String(jahr));
 }
 
 /** Inhalt einer Karte: oben die Ueberschrift, gross die Zahl, darunter die Ansage. */
