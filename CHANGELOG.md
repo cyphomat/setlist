@@ -10,6 +10,11 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-12-17.2
+
+### Neu
+- **Tourposter zur Aftershow:** Auf der Zugabe gibt es das Jahr als Hochkant-Bild zum Teilen: Headliner, Tourdaten je Monat mit besiegten Endgegnern, Gigs, Tonnen, Kilometer und der Hit. Ohne Körpergewicht.
+
 ## 2026-12-17.1
 
 ### Neu

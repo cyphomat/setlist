@@ -89,6 +89,18 @@ export function waage(wellness = [], von, bis) {
 }
 
 /**
+ * Die Tourdaten fuers Poster: je Monat mit Gig die Zahl der Tage, gezaehlt wie in
+ * der Jahresbilanz. Monate ohne Gig kommen nicht vor.
+ */
+function tourdaten(logs, rad, bosse) {
+  const tage = new Set(logs.filter(l => GIG_TYPEN.includes(l.type || 'strength')).map(l => l.date)
+    .concat(rad.map(f => f.date)));
+  const monate = new Map();
+  for (const tag of [...tage].sort()) monate.set(tag.slice(0, 7), (monate.get(tag.slice(0, 7)) || 0) + 1);
+  return [...monate].map(([monat, gigs]) => ({ monat, gigs, boss: bosse.includes(monat) }));
+}
+
+/**
  * Die Karten eines Jahres, oder null ohne eine einzige Einheit darin.
  * Jede Karte: { art, ... }; `art` ist intro, tour, tonnage, headliner, hit, bosse, waage, zugabe.
  */
@@ -125,5 +137,8 @@ export function aftershow(alleLogs = [], config = {}, jahr, { heute = new Date()
 
   // Die Zugabe wiederholt die Zahlen zum Angeben — ohne Waage.
   karten.push({ art: 'zugabe', gigs: bilanz.gigs, tonnen: bilanz.tonnen, aufstieg: h, hit: schwerstes, bosse: bosse.length });
-  return { jahr, status: platte.status, karten };
+  // Alles, was aufs Poster darf — es wird herumgezeigt, also ohne Gewicht auf der Waage.
+  const poster = { monate: tourdaten(jahresLogs, rad, bosse), gigs: bilanz.gigs, tonnen: bilanz.tonnen,
+    km: bilanz.km, headliner: h && h.lift, hit: schwerstes };
+  return { jahr, status: platte.status, karten, poster };
 }

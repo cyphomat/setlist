@@ -45,6 +45,7 @@ import * as TA from './talente.js';
 import * as PK from './punkte.js';
 import * as AL from './album.js';
 import * as AF from './aftershow.js';
+import * as PO from './poster.js';
 import * as BP from './backpatches.js';
 import * as KV from './kuttenansicht.js';
 import * as TV from './talentansicht.js';
@@ -8201,12 +8202,51 @@ function albumHtml(a) {
 
 /* ============================ Aftershow ==============================
    Das Jahr als Karten zum Durchtippen (js/aftershow.js).              */
-let asShow = null, asNr = 0;
+let asShow = null, asNr = 0, asPoster = null;
+
+/** Die Worte zum Poster; gerechnet ist es schon (js/aftershow.js). */
+function posterInhalt() {
+  const p = asShow.poster;
+  const zahl = n => n.toLocaleString(locale(), { maximumFractionDigits: 1 });
+  const monatKurz = m => new Date(`${m}-15T12:00:00`).toLocaleDateString(locale(), { month: 'short' }).replace('.', '');
+  const zahlen = [{ wert: zahl(p.gigs), wort: t('as.poster.gigs') }];
+  if (p.tonnen > 0) zahlen.push({ wert: zahl(p.tonnen), wort: t('as.poster.tonnen') });
+  if (p.km > 0) zahlen.push({ wert: zahl(p.km), wort: t('as.poster.km') });
+  return {
+    kicker: t('album.name', { jahr: asShow.jahr }),
+    ueber: t(p.headliner ? 'as.headliner.kopf' : 'as.tour.kopf'),
+    titel: p.headliner ? liftName(p.headliner) : t('album.name', { jahr: asShow.jahr }),
+    kopf: t('as.poster.daten'),
+    daten: p.monate.map(m => ({ monat: monatKurz(m.monat), gigs: tn('as.gigs', m.gigs), boss: m.boss ? bossName(m.monat) : '' })),
+    zahlen,
+    hit: p.hit ? { wort: t('as.hit.kopf'), text: `${liftName(p.hit.lift)} ${P.fmtWeight(p.hit.weight)} × ${p.hit.reps}` } : null,
+    fuss: asShow.status === 'fertig' ? 'Setlist' : `Setlist · ${t('as.poster.laeuft')}`
+  };
+}
+
+// Die Datei entsteht schon beim Aufblaettern der Zugabe: iOS oeffnet das
+// Teilen-Blatt nur direkt nach dem Tipp, da darf nichts mehr dauern.
+async function posterVorbereiten() {
+  const show = asShow, knopf = $('as-poster'), meldung = $('as-poster-meldung');
+  meldung.textContent = '';
+  knopf.disabled = !asPoster;
+  if (asPoster) return;
+  try {
+    const datei = await PO.posterDatei(posterInhalt(), `setlist-tour-${show.jahr}.png`);
+    if (show !== asShow) return;
+    asPoster = datei;
+    knopf.disabled = false;
+    knopf.textContent = t(AU.teilbar(datei) ? 'as.poster.teilen' : 'as.poster.laden');
+  } catch (e) {
+    meldung.textContent = e.message;
+  }
+}
 
 function aftershowStarten(jahr, logs) {
   asShow = AF.aftershow(logs, config, jahr, { fahrten: radFuerMerch(logs), wellness: waageFuerMerch(), soundchecks });
   if (!asShow) return;
   asNr = 0;
+  asPoster = null;
   aftershowZeigen();
   $('as-dialog').showModal();
 }
@@ -8254,6 +8294,8 @@ function aftershowZeigen() {
   $('as-karte').dataset.art = k.art;
   $('as-zurueck').disabled = asNr === 0;
   $('as-weiter').textContent = t(asNr === n - 1 ? 'as.ende' : 'as.weiter');
+  $('as-poster').hidden = $('as-poster-meldung').hidden = k.art !== 'zugabe';
+  if (k.art === 'zugabe') posterVorbereiten();
 }
 
 function aftershowBlaettern(um) {
@@ -8264,6 +8306,14 @@ function aftershowBlaettern(um) {
 }
 $('as-weiter').onclick = () => aftershowBlaettern(1);
 $('as-zurueck').onclick = () => aftershowBlaettern(-1);
+$('as-poster').onclick = async () => {
+  if (!asPoster) return;
+  try {
+    await AU.gibDatei(asPoster);
+  } catch (e) {
+    $('as-poster-meldung').textContent = e.message;
+  }
+};
 $('as-zu').onclick = () => $('as-dialog').close();
 // Tippen auf die Karte blaettert weiter, am letzten Bild bleibt sie stehen.
 $('as-karte').onclick = () => { if (asNr < asShow.karten.length - 1) aftershowBlaettern(1); };
