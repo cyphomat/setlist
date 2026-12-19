@@ -153,7 +153,7 @@ const CHECKS = Object.entries(TESTS).map(([woche, id]) => ({ woche: Number(woche
  * fehlende, damit keine Weste voller leerer Kreise entsteht.
  */
 export function katalog(config = {}, { mitGewicht = false, mitRad = false, mitHoehe = false, mitPlan = false, mitZusammen = false, mitKurs = false, mitPit = false, mitCurls = false, mitKursZusammen = false, mitPitZusammen = false, anlaesse = [], advent = false } = {}) {
-  const lifts = config.lifts || {};
+  const lifts = grund(config.lifts);
   const bar = config.bar || 20;
   const out = [];
   const p = (id, kategorie, gruppe, key, vars = {}) => out.push({ id, kategorie, gruppe, key, vars });
@@ -330,7 +330,7 @@ export function aufnaeher(logs = [], config = {}, wellness = [], heute = new Dat
   const setze = (id, datum) => { if (gibt.has(id) && !verdient[id]) verdient[id] = datum; };
   if (adventTag) setze('advent', adventTag);
 
-  const lifts = config.lifts || {};
+  const lifts = grund(config.lifts);
   const bar = config.bar || 20;
   const refs = Object.entries(lifts).filter(([, d]) => d && d.reference);
   const best = {};
@@ -620,6 +620,8 @@ function plattenLauf(liste, logs, gewicht) {
  * auch jede Stufe einer Leiter. Fuer eigene Lift-IDs in der config gibt es
  * am Ende eine neutrale Figur je Stufe.
  */
+/** Varianten (mit `ersetzt`) sind keine Grunduebungen: kein Aufnaeher, kein Rekordformular. */
+const grund = lifts => Object.fromEntries(Object.entries(lifts || {}).filter(([, d]) => !(d && d.ersetzt)));
 const STANDARD_LIFTS = ['squat', 'bench', 'row', 'ohp', 'deadlift'];
 export const BILDER = [
   'debuet', ...GIG_STUFEN.map(n => `gigs-${n}`), 'jam', 'unplugged', 'maxout', 'zugaben', 'tight', 'roadcrew',
@@ -824,7 +826,7 @@ export function jahresBilanz(logs = [], config = {}, jahr, { heute = new Date(),
   const lifts = {};
   if (schritte.length) {
     const vorher = schritte[0].vorher, nachher = schritte[schritte.length - 1].nachher;
-    for (const id of Object.keys(config.lifts || {})) {
+    for (const id of Object.keys(grund(config.lifts))) {
       // Ein Lift, der im Jahr nie vorkam, steht noch auf seinem Startwert —
       // das ist keine Aussage ueber das Jahr.
       const kam = schritte.some(z => (Array.isArray(z.log.lifts) && z.log.lifts.some(e => e.lift === id)) ||

@@ -5,6 +5,46 @@ export function roundTo(weight, step) {
   return Math.round(weight / step) * step;
 }
 
+/* ---------------------------------------------------------------
+   Varianten. Eine Variante ist eine eigene Uebung in config.lifts mit
+   `ersetzt: <Grunduebung>` und eigenem Gewichtsverlauf. Welche gerade den
+   Platz im Workout besetzt, steht im Zustand (`state.tausch`) und kommt
+   aus einer Anpassung im Log — nie aus der Config.                    */
+
+export const istVariante = def => !!(def && def.ersetzt);
+
+/** Die Uebung, die den Platz `slotLift` gerade besetzt. */
+export function aktivFuer(state, slotLift, config) {
+  const id = state && state.tausch && state.tausch[slotLift];
+  if (!id) return slotLift;
+  if (config && !(config.lifts && config.lifts[id])) return slotLift;
+  if (state.lifts && !state.lifts[id]) return slotLift;
+  return id;
+}
+
+/**
+ * Die Uebungen, die man gerade sieht: Grunduebungen ohne Ersatz und die
+ * Varianten, die einen Platz besetzen. Reihenfolge wie in config.lifts.
+ */
+export function sichtbareLifts(state, config) {
+  const lifts = (config && config.lifts) || {};
+  const tausch = (state && state.tausch) || {};
+  const out = [];
+  for (const id of Object.keys(lifts)) {
+    if (istVariante(lifts[id])) continue;
+    const ziel = tausch[id];
+    out.push(ziel && ziel !== id && lifts[ziel] && state.lifts && state.lifts[ziel] ? ziel : id);
+  }
+  return out;
+}
+
+/**
+ * Wie weit das Gewicht nach unten gehen darf. An der Stange ist das die
+ * Stange; Hantel, Kabel und Kugel haben keine, dort gilt der kleinste Schritt.
+ */
+export const untergrenze = (config, def) =>
+  (!def || !def.art || def.art === 'stange') ? config.bar : (def.rounding || config.rounding);
+
 /**
  * Was im Log steht, aber kein Training ist: eine Anpassung setzt Gewichte,
  * ein Mobility-Haken ist zehn Minuten Dehnen, ein Abend-Check-in ein Ja oder
@@ -118,10 +158,23 @@ export function applyLog(state, config, log) {
       l.fails = 0;
       delete l.deloads; delete l.deloadBei; delete l.gehalten;
     }
+    // Tausch: eine Variante besetzt den Platz, oder die Grunduebung kehrt zurueck.
+    for (const [slot, ziel] of Object.entries(log.tausch || {})) {
+      const def = config.lifts[ziel];
+      if (!config.lifts[slot] || !def || !next.lifts[ziel]) continue;
+      if (ziel !== slot && def.ersetzt !== slot) continue;
+      next.tausch = next.tausch || {};
+      if (ziel === slot) delete next.tausch[slot]; else next.tausch[slot] = ziel;
+      if (!Object.keys(next.tausch).length) delete next.tausch;
+      const l = next.lifts[ziel];
+      l.fails = 0;
+      delete l.deloads; delete l.deloadBei; delete l.gehalten; delete l.rueckweg;
+    }
     for (const [id, gewicht] of Object.entries(log.gewichte || {})) {
       const l = next.lifts[id];
       if (!l || !gewicht) continue;
-      l.weight = Math.max(config.bar, roundTo(gewicht, config.rounding));
+      const gdef = config.lifts[id] || {};
+      l.weight = Math.max(untergrenze(config, gdef), roundTo(gewicht, gdef.rounding || config.rounding));
       l.fails = 0;
       delete l.gehalten;
       // Ein Ziel oberhalb des neuen Gewichts eroeffnet den Rueckweg: bis
@@ -148,7 +201,7 @@ export function applyLog(state, config, log) {
     // anfassen kann.
     const l = log.lift ? next.lifts[log.lift] : null;
     if (l && log.newWorking) {
-      l.weight = Math.max(config.bar, roundTo(log.newWorking, config.rounding));
+      l.weight = Math.max(untergrenze(config, config.lifts[log.lift]), roundTo(log.newWorking, config.lifts[log.lift].rounding || config.rounding));
       l.fails = 0;
       delete l.rueckweg;
       delete l.deloads; delete l.deloadBei;   // neues Arbeitsgewicht, neue Rechnung
@@ -223,7 +276,7 @@ export function applyLog(state, config, log) {
         // steckt fest (siehe schemaVorschlaege).
         cur.deloads = cur.deloadBei !== undefined && entry.weight > cur.deloadBei + 1e-9 ? 1 : (cur.deloads || 0) + 1;
         cur.deloadBei = entry.weight;
-        cur.weight = Math.max(config.bar, roundTo(entry.weight * config.deload.factor, rnd));
+        cur.weight = Math.max(untergrenze(config, def), roundTo(entry.weight * config.deload.factor, rnd));
         cur.fails = 0;
       }
     }
@@ -338,11 +391,14 @@ export function planWorkout(state, config, which = state.next) {
   return {
     workout: which,
     lifts: config.workouts[which].map(slot => {
-      const zustand = state.lifts[slot.lift];
+      const id = aktivFuer(state, slot.lift, config);
+      const zustand = state.lifts[id], def = config.lifts[id];
       const s = schemaFuer(slot, zustand.schema);
       return {
-        lift: slot.lift,
-        name: config.lifts[slot.lift].name,
+        lift: id,
+        ...(id !== slot.lift ? { slot: slot.lift } : {}),
+        ...(def.art && def.art !== 'stange' ? { art: def.art } : {}),
+        name: def.name,
         weight: zustand.weight,
         sets: s.sets,
         reps: s.reps,
@@ -527,7 +583,7 @@ export function planWeek(state, config, today = new Date()) {
 
     if (slot.type === 'strength') {
       item.label = `Workout ${workout}`;
-      item.detail = config.workouts[workout].map(s => config.lifts[s.lift].name).join(' · ');
+      item.detail = config.workouts[workout].map(s => config.lifts[aktivFuer(state, s.lift, config)].name).join(' · ');
       item.workout = workout;
       if (!done) workout = workout === 'A' ? 'B' : 'A';
     } else {

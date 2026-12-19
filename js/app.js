@@ -519,7 +519,7 @@ function renderWeights(f) {
       <div class="rk-zeile"><span class="kicker">${t('home.kurs')}</span><span class="rk-p">${pct} %</span></div>
       <div class="bar gruen"><i style="width:${pct}%"></i></div>
     </div>` : '';
-  $('weights').innerHTML = kopf + Object.entries(config.lifts).map(([id, def]) => {
+  $('weights').innerHTML = kopf + P.sichtbareLifts(state, config).map(id => [id, config.lifts[id]]).map(([id, def]) => {
     const s = state.lifts[id];
     const r = f.perLift[id];
     const anteil = r && r.anteil < 1 ? Math.round(r.anteil * 100) : null;
@@ -570,7 +570,7 @@ function renderWeek() {
     if (e) {
       plaetze.push(zeile('erledigt', i + 1, `✓ ${escHtml(artName(e))} · ${escHtml(tagName(e.date))}`, details(e)));
     } else {
-      const uebungen = config.workouts[workout].map(s => config.lifts[s.lift].name).join(' · ');
+      const uebungen = config.workouts[workout].map(s => config.lifts[P.aktivFuer(state, s.lift, config)].name).join(' · ');
       plaetze.push(zeile(heuteOffen ? 'heute' : '', i + 1, escHtml(`Workout ${workout}`),
         `${escHtml(uebungen)} · ${escHtml(t('wk.oder'))}`));
       workout = workout === 'A' ? 'B' : 'A';
@@ -1215,7 +1215,7 @@ function startSession() {
   // Der Rumpfblock haengt am Kreuzheben, nicht am Buchstaben des Workouts.
   // Waere er an 'B' festgemacht, wuerde er falsch stehen, sobald jemand die
   // Workouts anders zusammenstellt — und die Einheiten sind konfigurierbar.
-  const rumpf = plan.lifts.some(l => l.lift === 'deadlift') ? (WARMUP.rumpf || []) : [];
+  const rumpf = plan.lifts.some(l => (l.slot || l.lift) === 'deadlift') ? (WARMUP.rumpf || []) : [];
   const wuZeilen = PS.warmupZeilen(WARMUP.allgemein, config, t('ses.einstiegDetail'), escHtml)
     .concat(WARMUP[plan.workout] || [], rumpf, verletzungsWarmup());
   wuStopp();
@@ -1388,7 +1388,9 @@ function korrekturHtml(info, zustand) {
 }
 
 /** Die Aufwaermsaetze mit Scheiben am gewaehlten Ort — neu zeichenbar, wenn der Ort wechselt. */
-function waermsaetzeHtml(lifts) {
+function waermsaetzeHtml(alle) {
+  const lifts = alle.filter(l => !l.art);
+  if (!lifts.length) return `<p style="color:var(--dim)">${t('ses.keineWarmup')}</p>`;
   return `${lifts.map(l => `
     <p class="tagline" style="margin:12px 0 4px"><b>${escHtml(l.name)}</b> → ${P.fmtWeight(l.weight)}</p>
     ${P.waermsaetze(l.weight, ladeConfig()).map(w => {
@@ -1419,10 +1421,10 @@ function renderSession() {
       <div class="bar-head"><span class="ln">${escHtml(i.tag || l.name)}</span>
         <span class="wadj">
           <button data-w="${li}" data-d="-1" aria-label="${t('ses.leichter')}">−</button>
-          <span class="lw">${P.fmtWeight(l.weight)}</span>
+          <span class="lw">${P.fmtWeight(l.weight)}${l.art === 'hantel' ? escHtml(t('ses.jeHand')) : ''}</span>
           <button data-w="${li}" data-d="1" aria-label="${t('ses.schwerer')}">+</button>
         </span></div>
-      ${plattenZeile(l.weight)}
+      ${l.art ? '' : plattenZeile(l.weight)}
       ${rueckwegZeile(l.lift)}
       ${progHinweis(l)}
       ${l.weight !== l.planWeight
@@ -4637,8 +4639,9 @@ function renderListe(logs) {
  */
 function aendereGewicht(li, richtung) {
   const l = session.lifts[li];
-  const schritt = config.lifts[l.lift].increment;
-  const neu = Math.max(config.bar, P.roundTo(l.weight + richtung * schritt, config.rounding));
+  const def = config.lifts[l.lift];
+  const schritt = def.increment;
+  const neu = Math.max(P.untergrenze(config, def), P.roundTo(l.weight + richtung * schritt, def.rounding || config.rounding));
   if (neu === l.weight) return;
   l.weight = neu;
   const offen = [...$('session-body').querySelectorAll('details.info')].map(d => d.open);
@@ -4663,7 +4666,7 @@ function starteMaxout() {
 const moCheckDef = () => ST.PRUEFWERTE.find(x => x.id === mo.check) || null;
 
 function renderMaxoutLifts() {
-  const lifts = Object.entries(config.lifts).map(([id, def]) => `
+  const lifts = P.sichtbareLifts(state, config).map(id => [id, config.lifts[id]]).map(([id, def]) => `
     <div class="w waehlbar ${!mo.check && id === mo.lift ? 'gewaehlt' : ''}" data-lift="${id}">
       <div class="n">${escHtml(def.name)}</div>
       <div class="v">${P.fmtWeight(state.lifts[id].weight)}</div>
@@ -5160,7 +5163,7 @@ function renderTour(logs) {
 
 function renderPRs(logs) {
   const p = ST.prs(logs);
-  const zeilen = Object.entries(config.lifts).map(([id, def]) => {
+  const zeilen = Object.entries(config.lifts).filter(([id, def]) => !P.istVariante(def) || p[id]).map(([id, def]) => {
     const e = p[id];
     const z = (label, wert, zusatz) =>
       `<div class="reihe"><span class="l">${label}</span><span class="v">${wert}${zusatz ? `<small>${zusatz}</small>` : ''}</span></div>`;

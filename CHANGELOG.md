@@ -10,6 +10,15 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-12-19.2
+
+### Neu
+- **Übungsvarianten im Zustand (Grundlage):** Eine Variante ist eine eigene Übung mit eigenem Gewichtsverlauf und besetzt einen Platz im Workout. Der Tausch steht als Anpassung im Log und lässt sich zurücknehmen; die Grundübung behält ihr Gewicht. Varianten mit Hantel, Kabel oder Kugel zeigen keine Scheiben und keine Aufwärmsätze, und ihr Gewicht fällt beim Deload nicht auf die Stange.
+- Die +/−-Knöpfe in der Einheit rechnen jetzt mit der Rundung der Übung. Vorher machte die globale 2,5-kg-Rundung aus 1,25 kg wieder 2,5 kg.
+
+### Bleibt wie es war
+- Ohne Tausch sieht alles aus wie vorher. Varianten tauchen nicht bei Aufnähern und Rekorden der Grundübungen auf.
+
 ## 2026-12-19.1
 
 ### Neu
