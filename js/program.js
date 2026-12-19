@@ -68,6 +68,32 @@ export function isSuccess(entry, target) {
   return entry.reps.length === entry.sets && entry.reps.every(r => r >= target);
 }
 
+/** Ab so vielen Wiederholungen im offenen letzten Satz gibt es den doppelten Schritt (AMRAP). */
+export const AMRAP_GROSS = 10;
+
+/**
+ * Das Urteil ueber eine Uebung, je nach Progressionsmodell der Uebung:
+ *   'steigen'  — Gewicht rauf
+ *   'steigen2' — Gewicht rauf, doppelter Schritt (nur AMRAP)
+ *   'halten'   — Gewicht bleibt, kein Fehler (nur Doppelte Progression)
+ *   'fehler'   — Ziel verfehlt
+ * `slot` traegt sets, reps (die Untergrenze, die zaehlt) und optional repsMax.
+ * Ohne `progression` ist es die bisherige Regel: alles geschafft oder Fehler.
+ */
+export function bewerte(def, slot, reps) {
+  if (!slot || !Array.isArray(reps) || reps.length !== slot.sets) return 'fehler';
+  if (!reps.every(r => r >= slot.reps)) return 'fehler';
+  const modell = (def && def.progression) || 'linear';
+  if (modell === 'doppelt' && slot.repsMax > slot.reps) {
+    return reps.every(r => r >= slot.repsMax) ? 'steigen' : 'halten';
+  }
+  if (modell === 'amrap') {
+    const gross = (def && def.amrapGross) || AMRAP_GROSS;
+    return reps[reps.length - 1] >= gross ? 'steigen2' : 'steigen';
+  }
+  return 'steigen';
+}
+
 /**
  * Eine Einheit auf den Zustand anwenden.
  * Erfolg  -> Gewicht + Steigerung, Fehlerzaehler auf 0
@@ -90,13 +116,14 @@ export function applyLog(state, config, log) {
       if (!l) continue;
       if (stufe > 0) l.schema = stufe; else delete l.schema;
       l.fails = 0;
-      delete l.deloads; delete l.deloadBei;
+      delete l.deloads; delete l.deloadBei; delete l.gehalten;
     }
     for (const [id, gewicht] of Object.entries(log.gewichte || {})) {
       const l = next.lifts[id];
       if (!l || !gewicht) continue;
       l.weight = Math.max(config.bar, roundTo(gewicht, config.rounding));
       l.fails = 0;
+      delete l.gehalten;
       // Ein Ziel oberhalb des neuen Gewichts eroeffnet den Rueckweg: bis
       // dorthin steigt jede erfolgreiche Einheit doppelt. Das Ziel steht im
       // Log, nicht nur im Zustand — sonst ginge es beim Neuberechnen verloren.
@@ -153,14 +180,33 @@ export function applyLog(state, config, log) {
     const cur = next.lifts[entry.lift];
     if (!def || !cur) continue;
 
-    if (entry.success) {
+    // Alte Logs kennen nur `success`; neue tragen zusaetzlich `bewertung`.
+    // Ohne Bewertung gilt die bisherige Regel, damit alte Einheiten
+    // denselben Zustand ergeben wie vorher.
+    const urteil = entry.bewertung || (entry.success ? 'steigen' : 'fehler');
+    const rnd = def.rounding || config.rounding;
+
+    if (urteil === 'halten') {
+      // Doppelte Progression, Wiederholungen zwischen Unter- und Obergrenze:
+      // kein Fehler, aber noch kein Grund fuer mehr Gewicht.
+      cur.weight = entry.weight;
+      cur.fails = 0;
+    } else if (urteil !== 'fehler') {
+      // `halten: n` — ein Gewicht n-mal schaffen, bevor es steigt. Nur ein
+      // normaler Erfolg zaehlt; ein grosser AMRAP-Satz darf direkt weiter.
+      const n = def.halten || 1;
+      if (n > 1 && urteil === 'steigen' && !cur.rueckweg) {
+        cur.gehalten = (cur.gehalten || 0) + 1;
+        if (cur.gehalten < n) { cur.weight = entry.weight; cur.fails = 0; continue; }
+      }
+      delete cur.gehalten;
       // Auf dem Rueckweg nach einer Pause der doppelte Schritt, aber nie
       // ueber das Gewicht vor der Pause hinaus: verlorene Kraft kommt
       // schneller zurueck als neue entsteht — neue bleibt beim normalen Tempo.
-      const schritt = cur.rueckweg ? def.increment * 2 : def.increment;
-      let neu = roundTo(entry.weight + schritt, config.rounding);
+      const schritt = (cur.rueckweg || urteil === 'steigen2') ? def.increment * 2 : def.increment;
+      let neu = roundTo(entry.weight + schritt, rnd);
       if (cur.rueckweg) {
-        if (neu >= cur.rueckweg) { neu = Math.max(cur.rueckweg, roundTo(entry.weight + def.increment, config.rounding)); delete cur.rueckweg; }
+        if (neu >= cur.rueckweg) { neu = Math.max(cur.rueckweg, roundTo(entry.weight + def.increment, rnd)); delete cur.rueckweg; }
       }
       cur.weight = neu;
       cur.fails = 0;
@@ -168,6 +214,7 @@ export function applyLog(state, config, log) {
       // Ein Fehlversuch heisst: der Rueckweg war zu schnell. Ab hier gilt
       // wieder die normale Mechanik mit Fehlerzaehler und Deload.
       delete cur.rueckweg;
+      delete cur.gehalten;
       cur.fails += 1;
       if (cur.fails >= config.deload.afterFails) {
         // Plateau-Zaehlung: Ein Deload an einem hoeheren Gewicht als der
@@ -176,7 +223,7 @@ export function applyLog(state, config, log) {
         // steckt fest (siehe schemaVorschlaege).
         cur.deloads = cur.deloadBei !== undefined && entry.weight > cur.deloadBei + 1e-9 ? 1 : (cur.deloads || 0) + 1;
         cur.deloadBei = entry.weight;
-        cur.weight = Math.max(config.bar, roundTo(entry.weight * config.deload.factor, config.rounding));
+        cur.weight = Math.max(config.bar, roundTo(entry.weight * config.deload.factor, rnd));
         cur.fails = 0;
       }
     }
@@ -299,6 +346,7 @@ export function planWorkout(state, config, which = state.next) {
         weight: zustand.weight,
         sets: s.sets,
         reps: s.reps,
+        ...(slot.repsMax > s.reps ? { repsMax: slot.repsMax } : {}),
         fails: zustand.fails
       };
     })
@@ -320,6 +368,8 @@ export const PLATEAU_DELOADS = 2;
 
 /** Die Stufen fuer eine Uebung: ihr eigenes Schema, dann 3xN, dann 3x3. */
 export function schemaStufen(slot) {
+  // Doppelte Progression hat ihre eigene Mechanik; Satzschema-Stufen kaemen ihr in die Quere.
+  if (slot.repsMax > slot.reps) return [{ sets: slot.sets, reps: slot.reps }];
   const stufen = [];
   for (const s of [
     { sets: slot.sets, reps: slot.reps },
@@ -336,6 +386,9 @@ export function schemaFuer(slot, stufe = 0) {
   const stufen = schemaStufen(slot);
   return stufen[Math.min(Math.max(0, stufe || 0), stufen.length - 1)];
 }
+
+/** Wiederholungen eines Plan-Eintrags: "5" oder "8–12" bei Doppelter Progression. */
+export const repsText = l => l.repsMax > l.reps ? `${l.reps}–${l.repsMax}` : `${l.reps}`;
 
 /** "5×5", "3×5", "1×3" */
 export const schemaText = s => `${s.sets}×${s.reps}`;

@@ -1402,6 +1402,16 @@ function waermsaetzeHtml(lifts) {
   <p style="color:var(--dim);margin-top:12px">${t('ses.scheibenHinweis', { kg: kgFmt(ladeConfig().bar) })}</p>`;
 }
 
+/** Eine Zeile zum Progressionsmodell der Uebung, nur wenn es vom Normalfall abweicht. */
+function progHinweis(l) {
+  const def = config.lifts[l.lift] || {}, z = state.lifts[l.lift] || {};
+  const zeilen = [];
+  if (l.repsMax) zeilen.push(t('ses.progDoppelt', { min: l.reps, max: l.repsMax }));
+  if (def.progression === 'amrap') zeilen.push(t('ses.progAmrap', { n: def.amrapGross || P.AMRAP_GROSS }));
+  if (def.halten > 1) zeilen.push(t('ses.progHalten', { n: Math.max(1, def.halten - (z.gehalten || 0)) }));
+  return zeilen.map(x => `<p class="cue">${escHtml(x)}</p>`).join('');
+}
+
 function renderSession() {
   $('session-body').innerHTML = session.lifts.map((l, li) => {
     const i = LIFT_INFO[l.lift] || {};
@@ -1414,14 +1424,16 @@ function renderSession() {
         </span></div>
       ${plattenZeile(l.weight)}
       ${rueckwegZeile(l.lift)}
+      ${progHinweis(l)}
       ${l.weight !== l.planWeight
         ? `<p class="cue geaendert">${t('ses.angepasst', { kg: P.fmtWeight(l.planWeight) })}</p>`
         : (i.kadenz ? `<p class="cue">${i.kadenz}</p>` : '')}
       <div class="sets">
         ${Array.from({ length: l.sets }, (_, si) => {
           const r = l.done[si];
-          const cls = r === undefined ? '' : (r > l.reps ? 'done plus' : r === l.reps ? 'done' : 'partial');
-          return `<button class="set ${cls}" data-l="${li}" data-s="${si}">${r === undefined ? l.reps : r}</button>`;
+          const ziel = l.repsMax || l.reps;
+          const cls = r === undefined ? '' : (r > ziel ? 'done plus' : r >= ziel ? 'done' : r >= l.reps && l.repsMax ? 'done' : 'partial');
+          return `<button class="set ${cls}" data-l="${li}" data-s="${si}">${r === undefined ? ziel : r}</button>`;
         }).join('')}
       </div>
       <details class="info"><summary>${t('ses.warum', { name: escHtml(l.name) })}</summary>
@@ -1453,7 +1465,7 @@ function bindSet(btn) {
     clearTimeout(t);
     if (held) return e.preventDefault();
     const l = session.lifts[li];
-    recordSet(li, si, l.done[si] === undefined ? l.reps : undefined);
+    recordSet(li, si, l.done[si] === undefined ? (l.repsMax || l.reps) : undefined);
   });
   btn.addEventListener('pointerleave', () => clearTimeout(t));
   btn.addEventListener('contextmenu', e => e.preventDefault());
@@ -2076,7 +2088,8 @@ async function finishSession() {
     lifts: session.lifts.map(l => {
       const reps = P.saetzeAlsListe(l.done, l.sets);
       return { lift: l.lift, weight: l.weight, sets: l.sets, target: l.reps, reps,
-               success: reps.length === l.sets && reps.every(r => r >= l.reps) };
+               success: reps.length === l.sets && reps.every(r => r >= l.reps),
+               bewertung: P.bewerte(config.lifts[l.lift], l, reps) };
     })
   };
   if (session.zugabe && session.fin) log.zugabe = session.fin.id;
@@ -3846,6 +3859,7 @@ function zeigeEinrichten() {
 }
 
 function renderEinrichten() {
+  $('ein-alt').checked = !!entwurf.altHerren;
   document.querySelectorAll('.stangen button').forEach(b =>
     b.classList.toggle('an', Number(b.dataset.bar) === entwurf.bar));
 
@@ -3899,6 +3913,7 @@ function renderEinrichten() {
 document.querySelectorAll('.stangen button').forEach(b => {
   b.onclick = () => { entwurf.bar = Number(b.dataset.bar); renderEinrichten(); };
 });
+$('ein-alt').onchange = e => { entwurf.altHerren = e.target.checked; };
 $('ein-leer').onclick = () => {
   entwurf.lifts = entwurf.lifts.map(l => ({ ...l, start: entwurf.bar }));
   renderEinrichten();
@@ -6408,7 +6423,7 @@ function plakatHtml(d, plan) {
       <div class="kicker">${t(workoutOverride ? 'home.selbstGewaehlt' : 'home.alsNaechstes')}</div>
       <div class="name">WORKOUT ${escHtml(plan.workout)}</div>
       <ul>${plan.lifts.map(l => `
-        <li><span class="ln">${escHtml(l.name)}</span><span class="num">${l.sets}×${l.reps}</span><span class="kg">${P.fmtWeight(l.weight)}</span></li>`).join('')}
+        <li><span class="ln">${escHtml(l.name)}</span><span class="num">${l.sets}×${P.repsText(l)}</span><span class="kg">${P.fmtWeight(l.weight)}</span></li>`).join('')}
       </ul>
       <button id="start" class="btn">${t('home.starten')}</button>
     </div>`;

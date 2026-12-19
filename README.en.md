@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://cyphomat.github.io/setlist/"><img alt="Open app" src="https://img.shields.io/badge/App-open-e8a23d?style=for-the-badge&labelColor=17161b"></a>
-  <img alt="Tests" src="https://img.shields.io/badge/Tests-4605%20green-7fa65c?style=for-the-badge&labelColor=17161b">
+  <img alt="Tests" src="https://img.shields.io/badge/Tests-4645%20green-7fa65c?style=for-the-badge&labelColor=17161b">
   <img alt="Build" src="https://img.shields.io/badge/Build-none-6f93ad?style=for-the-badge&labelColor=17161b">
   <img alt="Dependencies" src="https://img.shields.io/badge/Dependencies-0-a7a3ab?style=for-the-badge&labelColor=17161b">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-c98a4b?style=for-the-badge&labelColor=17161b"></a>
@@ -197,6 +197,7 @@ Back squat is in both workouts and therefore climbs twice as fast.
 | **When you are back** | A projection per lift from your actual rate of increase up to your pre-layoff weight. “Reached” means lifted, not assigned. |
 | **Strength per kilo** | Working weight divided by body weight, with a trend line. In a deficit this is the honest number — holding steady is already progress. |
 | **Where it is stuck** | Plateaus before the deload counter reports them: how long a weight has stood, failed attempts, and how many individual sets landed on target. |
+| **Masters mode** | Optional during setup: 1.25 kg steps on bench and press, rows as 3×8–12 with double progression, each weight held for two sessions. Per lift in `config.json`: `progression` (`doppelt`, `amrap`), `halten`, `rounding`. |
 | **Beyond 5×5** | When a lift has to deload twice without a new high in between, it is stuck. On start the app then suggests the classic next step: **5×5 → 3×5 → 3×3** (deadlift 1×5 → 1×3), same weight, keep climbing. Only with your consent, logged as an adjustment, and reversible any time under *Tour → Strength*. |
 
 ### Bike and conditioning
@@ -533,7 +534,7 @@ JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc
 for t in tests/*.test.js; do $JSC --module-file=$t; done
 ```
 
-4605 tests in 61 files. No build, no dependencies.
+4645 tests in 61 files. No build, no dependencies.
 
 ### Browser probes (optional)
 
