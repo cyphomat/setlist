@@ -54,6 +54,40 @@ export function wendeAltHerrenAn(config) {
   return config;
 }
 
+/** Steht der Alt-Herren-Modus in dieser Config? Prueft jede vorhandene Uebung des Presets. */
+export function istAltHerren(config) {
+  const ids = Object.keys(ALT_HERREN.lifts).filter(id => config && config.lifts && config.lifts[id]);
+  if (!ids.length) return false;
+  return ids.every(id => Object.entries(ALT_HERREN.lifts[id]).every(([k, v]) => config.lifts[id][k] === v));
+}
+
+/**
+ * Den Modus an einer bestehenden Config ein- oder ausschalten, ohne das
+ * Original anzufassen. Arbeitsgewichte stehen im Zustand und bleiben
+ * unberuehrt. Ausschalten stellt die Standardwerte der Einrichtung wieder
+ * her — wer selbst andere Schritte hatte, bekommt die Standardschritte.
+ */
+export function setzeAltHerren(config, an) {
+  const neu = JSON.parse(JSON.stringify(config));
+  if (an) return wendeAltHerrenAn(neu);
+  for (const [id, felder] of Object.entries(ALT_HERREN.lifts)) {
+    const l = neu.lifts[id];
+    if (!l) continue;
+    for (const k of Object.keys(felder)) if (k !== 'increment') delete l[k];
+    const std = STANDARD_LIFTS.find(s => s.id === id);
+    if (std) l.increment = std.increment;
+  }
+  for (const slots of Object.values(neu.workouts || {})) {
+    for (const slot of slots) {
+      const preset = ALT_HERREN.slots[slot.lift];
+      if (!preset || !Object.entries(preset).every(([k, v]) => slot[k] === v)) continue;
+      const std = Object.values(WORKOUTS).flat().find(s => s.lift === slot.lift);
+      slot.sets = std.sets; slot.reps = std.reps; delete slot.repsMax;
+    }
+  }
+  return neu;
+}
+
 /** Vorrat an Radeinheiten, falls jemand Radtage einplant. */
 export const STANDARD_RIDES = [
   { label: 'Grundlage Z2', detail: '60–90 Min ruhig, Zone 2, Gespräch möglich' },

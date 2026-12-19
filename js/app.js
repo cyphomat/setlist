@@ -5860,11 +5860,40 @@ async function speichereStange(kg) {
   }
 }
 
+/** Alt-Herren-Modus an einem bestehenden Programm ein- oder ausschalten. */
+function renderAltHerren() {
+  const knopf = $('bs-alt');
+  if (!knopf) return;
+  const an = !!config && E.istAltHerren(config);
+  $('bs-alt-status').textContent = t(an ? 'alt.statusAn' : 'alt.statusAus');
+  knopf.textContent = t(an ? 'alt.aus' : 'alt.an');
+  knopf.disabled = !config;
+  knopf.onclick = () => schalteAltHerren(!an);
+}
+
+async function schalteAltHerren(an) {
+  if (!config) return;
+  if (!confirm(t(an ? 'alt.frageAn' : 'alt.frageAus'))) return;
+  try {
+    const datei = await S.readFile('config.json');
+    if (!datei) throw new Error(t('msg.configNichtLesbar'));
+    const neu = E.setzeAltHerren(datei.data, an);
+    await S.writeFile('config.json', neu, an ? 'Alt-Herren-Modus an' : 'Alt-Herren-Modus aus', datei.sha);
+    config = neu;
+    S.cache({ config });
+    renderAltHerren();
+    banner(t(an ? 'alt.gespeichertAn' : 'alt.gespeichertAus'), 'ok');
+  } catch (e) {
+    banner(e.message, 'err', 8000);
+  }
+}
+
 function renderGymVerwaltung() {
   const box = $('gym-liste');
   if (!box) return;
   renderRechner();
   renderStange();
+  renderAltHerren();
 
   // Ohne geladene Konfiguration entsteht hier KEIN Entwurf. Sonst waere er
   // leer, wuerde als Modulvariable haengen bleiben und beim naechsten
