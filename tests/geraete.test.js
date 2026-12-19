@@ -1,5 +1,6 @@
 // Ausfuehren: jsc --module-file=tests/geraete.test.js
 import * as G from '../js/geraete.js';
+import * as K from '../js/katalog.js';
 import { MOVES, generateWod } from '../js/wod.js';
 
 let pass = 0, fail = 0;
@@ -68,7 +69,7 @@ eq('gewaehlter Ort liefert seine Ausstattung', G.aktiveGeraete(cfg, 'home').leng
 print('\n--- Neue Orte ---');
 const n1 = G.neuerGym('Homegym', []);
 eq('Kennung aus dem Namen', n1.id, 'homegym');
-eq('startet mit voller Ausstattung', n1.geraete.length, G.ALLE_GERAETE.length);
+eq('startet mit voller Ausstattung (ohne die seltene Hex-Bar)', n1.geraete.length, G.STANDARD_ORT.length);
 eq('Kennung weicht Kollisionen aus', G.neuerGym('Homegym', [n1]).id, 'homegym-2');
 eq('Sonderzeichen fallen raus', G.neuerGym('Crossfit Box!', []).id, 'crossfit-box');
 eq('nur Sonderzeichen ergibt einen Rueckfall', G.neuerGym('!!!', []).id, 'gym');
@@ -223,5 +224,16 @@ print('\n--- Feste Hanteln und Baender ---');
   eq('Baender schreiben', G.baenderText(['schwarz', 'rot']), 'schwarz, rot');
   eq('Text ist wieder lesbar', G.baenderText(G.baenderAusText('schwarz, rot, grün, lila')), 'schwarz, rot, grün, lila');
 }
+
+print('\n--- Geraete fuer "Bau dein Set" ---');
+ok('jedes Geraet, das eine Variante braucht, steht im Katalog', K.GERAETE_BEDARF.every(g => G.ALLE_GERAETE.includes(g)));
+ok('neue Geraete haben Namen', ['kabelzug', 'rack', 'beinpresse', 'brustrudern', 'hexbar'].every(id => G.geraetName(id) !== id));
+ok('Hex-Bar zaehlt nicht zum Standardort', !G.STANDARD_ORT.includes('hexbar') && G.STANDARD_ORT.length === G.ALLE_GERAETE.length - 1);
+ok('ohne gewaehlten Ort gilt weiter alles', G.aktiveGeraete({}, '').includes('hexbar'));
+const vl = Object.fromEntries(G.vorlagen().map(v => [v.id, v.geraete]));
+ok('Studio hat Kabelzug, Rack, Beinpresse, Brustrudern, aber keine Hex-Bar',
+  ['kabelzug', 'rack', 'beinpresse', 'brustrudern'].every(g => vl.studio.includes(g)) && !vl.studio.includes('hexbar'));
+ok('Homegym bleibt ohne Stangen- und Maschinengeraete', !vl.home.includes('rack') && !vl.home.includes('kabelzug'));
+ok('alle Vorlagen kennen nur Katalogkennungen', Object.values(vl).every(l => l.every(g => G.ALLE_GERAETE.includes(g))));
 
 print(`\n========== Gesamt: ${pass} bestanden, ${fail} fehlgeschlagen ==========\n`);

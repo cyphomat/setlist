@@ -10,6 +10,12 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-12-19.3
+
+### Neu
+- **Mehr Geräte an den Orten:** Kabelzug, Rack oder Böcke, Beinpresse, Rudermaschine mit Brustpolster und Hex-Bar lassen sich beim Ort abhaken. Ein neuer Ort startet mit allem außer der Hex-Bar, sie ist selten. Das Studio aus den Vorschlägen bringt Kabelzug, Rack, Beinpresse und Brustrudern mit.
+- Für „Bau dein Set" (folgt): Der Vorschlag richtet sich nach den Geräten am gewählten Ort und sagt, was an den anderen Orten nicht geht.
+
 ## 2026-12-19.2
 
 ### Neu

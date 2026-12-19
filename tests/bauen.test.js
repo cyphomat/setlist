@@ -133,4 +133,23 @@ print('\n--- Von der Tour bis zum Plan ---');
   eq('Zurueck zur Grunduebung ueber denselben Weg', P.planWorkout(P.applyLog(st, res.config, { date: '2026-09-02', type: 'anpassung', grund: 'tausch', finished: '2026-09-02T10:00:00Z', tausch: { row: 'row', deadlift: 'deadlift' } }), res.config, 'A').lifts[2].lift, 'row');
 }
 
+print('\n--- Orte und Geraete ---');
+{
+  const ort = (id, name, geraete) => ({ id, name, geraete });
+  const cfg = { ...basis, gyms: [ort('home', 'Homegym', ['kurzhantel', 'kettlebell']), ort('studio', 'Studio', ['langhantel', 'kurzhantel', 'rack', 'kabelzug', 'brustrudern'])] };
+  eq('ohne Orte nichts zu filtern', B.geraeteFuerTour(basis, ''), null);
+  eq('mit Orten zaehlt der gewaehlte', B.geraeteFuerTour(cfg, 'home').join(','), 'kurzhantel,kettlebell');
+  const studio = B.schlageVor({ ruecken: 'zwickt', tempo: 'ruhig', geraete: B.geraeteFuerTour(cfg, 'studio') });
+  eq('Studio: Rack Pull', studio.find(p => p.slot === 'deadlift').variante, 'deadlift_rack');
+  eq('Studio: Brustrudern', studio.find(p => p.slot === 'row').variante, 'row_brust');
+  const home = B.schlageVor({ ruecken: 'zwickt', tempo: 'ruhig', geraete: B.geraeteFuerTour(cfg, 'home') });
+  ok('Homegym: kein Rack, kein Kabel, keine Langhantel', home.every(p => !p.variante || K.variante(p.variante).braucht.every(g => ['kurzhantel', 'kettlebell'].includes(g))));
+  eq('Homegym: Kreuzheben als Rumaenisches mit Kurzhanteln', home.find(p => p.slot === 'deadlift').variante, 'deadlift_rdl');
+  const fehlt = B.fehltAnderswo(cfg, studio, 'studio');
+  ok('Hinweis: Rack Pull geht daheim nicht', fehlt.some(f => f.variante === 'deadlift_rack' && f.orte.includes('Homegym')));
+  ok('Hinweis nennt nur Orte, an denen es fehlt', fehlt.every(f => !f.orte.includes('Studio')));
+  eq('Vom Homegym aus fehlt nichts, was dort nicht schon ging', B.fehltAnderswo(cfg, home, 'home').filter(f => f.orte.includes('Homegym')).length, 0);
+  eq('ohne Orte keine Hinweise', B.fehltAnderswo(basis, studio, '').length, 0);
+}
+
 print(`\n========== Gesamt: ${pass} bestanden, ${fail} fehlgeschlagen ==========\n`);
