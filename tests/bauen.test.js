@@ -152,4 +152,47 @@ print('\n--- Orte und Geraete ---');
   eq('ohne Orte keine Hinweise', B.fehltAnderswo(basis, studio, '').length, 0);
 }
 
+print('\n--- Eigene Aenderungen an einer Zeile ---');
+{
+  const basisA = { ruecken: 'zwickt', tempo: 'ruhig', geraete: null };
+  const ohne = B.schlageVor(basisA);
+  eq('ohne eigene Wahl: Brustrudern', wahl(ohne, 'row').variante, 'row_brust');
+  const mit = B.schlageVor({ ...basisA, eigene: { row: { variante: 'row_kabel' } } });
+  eq('eigene Variante gewinnt', wahl(mit, 'row').variante, 'row_kabel');
+  ok('Grund nennt die eigene Wahl', wahl(mit, 'row').gruende.includes('eigen'));
+  eq('andere Plaetze bleiben', wahl(mit, 'deadlift').variante, wahl(ohne, 'deadlift').variante);
+  const unmoeglich = B.schlageVor({ ...basisA, geraete: ['langhantel'], eigene: { row: { variante: 'row_kabel' } } });
+  eq('eine Variante ohne Geraet wird nicht erzwungen', wahl(unmoeglich, 'row').variante, 'row');
+  const fremd = B.schlageVor({ ...basisA, eigene: { row: { variante: 'ohp_kh' } } });
+  eq('Variante eines anderen Platzes wird ignoriert', wahl(fremd, 'row').variante, 'row_brust');
+  let m = B.schlageVor({ ruecken: 'gut', tempo: 'zuegig', eigene: { bench: { modell: 'doppelt' } } });
+  eq('eigenes Modell doppelt: 3x8-12', `${wahl(m, 'bench').modell} ${wahl(m, 'bench').sets}x${wahl(m, 'bench').reps}-${wahl(m, 'bench').repsMax}`, 'doppelt 3x8-12');
+  m = B.schlageVor({ ruecken: 'gut', tempo: 'sehr-ruhig', eigene: { squat: { modell: 'linear' } } });
+  eq('eigenes Modell linear nimmt das 5x5 zurueck', `${wahl(m, 'squat').modell} ${wahl(m, 'squat').sets}x${wahl(m, 'squat').reps} ${wahl(m, 'squat').halten}`, 'linear 5x5 1');
+  m = B.schlageVor({ ruecken: 'gut', tempo: 'zuegig', eigene: { deadlift: { modell: 'halten' } } });
+  eq('eigenes Modell halten: zwei Einheiten, 1x5 bleibt', `${wahl(m, 'deadlift').halten} ${wahl(m, 'deadlift').sets}x${wahl(m, 'deadlift').reps}`, '2 1x5');
+  m = B.schlageVor({ ruecken: 'gut', tempo: 'zuegig', eigene: { bench: { modell: 'quatsch' } } });
+  eq('unbekanntes Modell wird ignoriert', wahl(m, 'bench').modell, 'linear');
+  const r2 = B.wendeVorschlagAn(basis, mit, aktuell);
+  ok('Anwenden nimmt die eigene Variante', r2.tausch.row === 'row_kabel' && r2.config.lifts.row_kabel.ersetzt === 'row');
+}
+
+print('\n--- Log-Eintrag fuer den Tausch ---');
+{
+  const log = B.tauschAnpassung({ row: 'row_brust' }, { row_brust: 50 }, new Date(2026, 11, 19, 10, 0, 0));
+  eq('Datum', log.date, '2026-12-19');
+  eq('Art', `${log.type}/${log.grund}`, 'anpassung/tausch');
+  ok('traegt Tausch und Gewichte', log.tausch.row === 'row_brust' && log.gewichte.row_brust === 50);
+  const mitVariante = B.wendeVorschlagAn(basis, B.schlageVor({ ruecken: 'zwickt', tempo: 'ruhig' }), aktuell).config;
+  const st0 = P.initialState(basis);
+  ok('neue Variante fehlt im alten Zustand', st0.lifts.row_brust === undefined);
+  const st1 = P.ergaenzeLifts(st0, mitVariante);
+  eq('ergaenzeLifts legt sie mit ihrem Start an', st1.lifts.row_brust.weight, mitVariante.lifts.row_brust.start);
+  eq('bestehende bleiben unberuehrt', st1.lifts.squat.weight, st0.lifts.squat.weight);
+  eq('Original-Zustand unveraendert', st0.lifts.row_brust, undefined);
+  const st2 = P.applyLog(st1, mitVariante, log);
+  eq('Anwenden setzt den Tausch', st2.tausch.row, 'row_brust');
+  eq('und das Startgewicht', st2.lifts.row_brust.weight, 50);
+}
+
 print(`\n========== Gesamt: ${pass} bestanden, ${fail} fehlgeschlagen ==========\n`);

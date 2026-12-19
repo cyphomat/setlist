@@ -375,6 +375,20 @@ export function pausenAnpassung(vorschlag, heute = new Date()) {
   };
 }
 
+/**
+ * Uebungen, die es in der Config gibt, aber noch nicht im Zustand — etwa
+ * eine neue Variante, die gerade angelegt wurde. Sie starten mit ihrem
+ * `start`; bestehende bleiben unberuehrt.
+ */
+export function ergaenzeLifts(state, config) {
+  const next = JSON.parse(JSON.stringify(state));
+  next.lifts = next.lifts || {};
+  for (const [id, l] of Object.entries(config.lifts || {})) {
+    if (!next.lifts[id]) next.lifts[id] = { weight: l.start, fails: 0 };
+  }
+  return next;
+}
+
 /** Vollstaendige Neuberechnung aus allen Logs — die tragende Invariante. */
 export function deriveState(config, logs) {
   // Bei gleichem Datum entscheidet die Uhrzeit. Ohne diesen Stichentscheid

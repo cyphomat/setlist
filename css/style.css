@@ -2003,3 +2003,22 @@ button.tstop:hover .szene{border-color:var(--muted)}
 .riff-saite.soll i{background:var(--gruen)}
 #riff-dialog{max-height:calc(100vh - 24px);overflow:auto}
 #as-poster-meldung:empty{display:none}
+
+/* Bau dein Set */
+.bau-wahl{display:grid;gap:8px;margin-top:10px}
+.bau-wahl button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:12px 14px;
+  border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:2px;cursor:pointer;font:inherit}
+.bau-wahl button b{font-family:var(--mono);font-size:0.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--fg)}
+.bau-wahl button span{font-size:0.84375rem;line-height:1.35}
+.bau-wahl button.an{border-color:var(--akzent);background:var(--tint-akzent)}
+.bau-wahl button.an b{color:var(--akzent)}
+.bau-zeile{padding:12px 0;border-top:1px solid var(--line)}
+.bau-zeile .slot{font-family:var(--mono);font-size:0.6875rem;letter-spacing:.12em;text-transform:uppercase;color:var(--stahl)}
+.bau-zeile .name{font-size:1.25rem;line-height:1.15;margin:2px 0 6px}
+.bau-zeile .detail{color:var(--muted);font-size:0.84375rem}
+.bau-zeile details{margin-top:8px}
+.bau-zeile summary{cursor:pointer;color:var(--akzent);font-size:0.8125rem}
+.bau-zeile label{display:block;margin-top:8px;font-size:0.8125rem;color:var(--muted)}
+.bau-zeile select{width:100%;margin-top:4px;padding:10px;background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:2px;font:inherit}
+.bau-nav{display:flex;gap:10px;margin-top:20px}
+.bau-nav .btn{flex:1}

@@ -12,6 +12,8 @@ import * as G from './geraete.js';
 import { escHtml, sicherLink } from './sicher.js';
 import * as A from './aktualisierung.js';
 import * as E from './einrichten.js';
+import * as BAU from './bauen.js';
+import * as KAT from './katalog.js';
 import * as PS from './persoenlich.js';
 import * as UP from './unplugged.js';
 import * as KU from './kurs.js';
@@ -107,7 +109,7 @@ const $ = id => document.getElementById(id);
 uebersetzeStatisch();
 const VERSION_KEY = 'setlist.version';
 let laufendeVersion = localStorage.getItem(VERSION_KEY) || '—';
-const VIEWS = ['setup', 'einrichten', 'home', 'session', 'wod', 'unplugged', 'mobkurs', 'kurs', 'mosh', 'curls', 'maxout', 'done', 'history', 'bibliothek', 'merch', 'talente', 'backstage', 'soundcheck'];
+const VIEWS = ['setup', 'einrichten', 'home', 'session', 'wod', 'unplugged', 'mobkurs', 'kurs', 'mosh', 'curls', 'maxout', 'done', 'history', 'bibliothek', 'merch', 'talente', 'backstage', 'soundcheck', 'bauen'];
 // Waehrend Einheit, Jam, Unplugged und Max-Out bleibt der Bildschirm an —
 // am Ansichtswechsel festgemacht, damit kein Ausgang (Fertig, Abbrechen,
 // Zurueck) das Freigeben vergessen kann.
@@ -148,7 +150,7 @@ async function load() {
     // Kein Programm im Repo? Dann ist das kein Fehler, sondern der Anfang.
     if (!c) { zeigeEinrichten(); return; }
     config = c.data;
-    state = st ? st.data : P.initialState(config);
+    state = P.ergaenzeLifts(st ? st.data : P.initialState(config), config);
     stateSha = st ? st.sha : null;
     bibliothek = bib ? bib.data : {};
     datenQuelle = 'netz';
@@ -826,7 +828,7 @@ async function commitAnpassung(log) {
   let path = `${S.LOG_DIR}/${log.date}-anpassung.json`;
   let n = 2;
   while (await S.readFile(path)) path = `${S.LOG_DIR}/${log.date}-anpassung-${n++}.json`;
-  const was = log.grund === 'schema' ? `Satzschema am ${log.date}` : `Anpassung nach ${log.tage || '?'} Tagen Pause am ${log.date}`;
+  const was = log.grund === 'schema' ? `Satzschema am ${log.date}` : log.grund === 'tausch' ? `Set am ${log.date}` : `Anpassung nach ${log.tage || '?'} Tagen Pause am ${log.date}`;
   await S.writeFile(path, log, was);
   const cur = await S.readFile('state.json');
   await S.writeFile('state.json', state, `Zustand nach Anpassung ${log.date}`, cur ? cur.sha : stateSha);
@@ -3861,7 +3863,7 @@ function zeigeEinrichten() {
 }
 
 function renderEinrichten() {
-  $('ein-alt').checked = !!entwurf.altHerren;
+  document.querySelectorAll('#ein-art button').forEach(b => b.classList.toggle('an', b.dataset.art === (entwurf.art || 'klassisch')));
   document.querySelectorAll('.stangen button').forEach(b =>
     b.classList.toggle('an', Number(b.dataset.bar) === entwurf.bar));
 
@@ -3915,7 +3917,7 @@ function renderEinrichten() {
 document.querySelectorAll('.stangen button').forEach(b => {
   b.onclick = () => { entwurf.bar = Number(b.dataset.bar); renderEinrichten(); };
 });
-$('ein-alt').onchange = e => { entwurf.altHerren = e.target.checked; };
+document.querySelectorAll('#ein-art button').forEach(b => { b.onclick = () => { entwurf.art = b.dataset.art; renderEinrichten(); }; });
 $('ein-leer').onclick = () => {
   entwurf.lifts = entwurf.lifts.map(l => ({ ...l, start: entwurf.bar }));
   renderEinrichten();
@@ -3924,7 +3926,8 @@ $('ein-anlegen').onclick = async () => {
   if (E.pruefeEntwurf(entwurf).length) return;
   try {
     banner(t('ein.legtAn'), '', 0);
-    const neu = E.baueConfig(entwurf);
+    const art = entwurf.art || 'klassisch';
+    const neu = E.baueConfig({ ...entwurf, altHerren: art === 'schonend' });
     // Frisch nachsehen: liegt inzwischen doch eine config.json da, waere ein
     // blindes Schreiben ein Ueberschreiben fremder Arbeit.
     const da = await S.readFile('config.json');
@@ -3932,7 +3935,8 @@ $('ein-anlegen').onclick = async () => {
     await S.writeFile('config.json', neu, 'Programm angelegt');
     banner(t('ein.fertig'), 'ok');
     entwurf = null;
-    load();
+    await load();
+    if (art === 'tour') oeffneBau('einrichten');
   } catch (e) {
     banner(e.message, 'err', 8000);
   }
@@ -5838,6 +5842,180 @@ function gewichteFelder(o, i) {
   </div>`;
 }
 
+/* =============================== Bau dein Set ===============================
+   Ein paar Fragen, dann ein Vorschlag je Uebung. Gerechnet wird in bauen.js;
+   hier steht nur, was man sieht und was beim Uebernehmen geschrieben wird:
+   die Config (Varianten, Schritte, Satzschema) und der Tausch als Anpassung
+   im Log. Vorher aendert sich nichts.                                      */
+
+const BAU_SCHRITTE = 4;
+let bau = null;
+
+function oeffneBau(aus) {
+  if (!config) return;
+  const alt = config.set || {};
+  const orte = G.gyms(config);
+  const ort = orte.find(o => o.id === alt.ort) || orte.find(o => o.id === gymWahl()) || orte[0] || null;
+  bau = {
+    schritt: 0, aus,
+    ruecken: alt.ruecken || 'gut', tempo: alt.tempo || 'zuegig',
+    ort: ort ? ort.id : '', eigene: JSON.parse(JSON.stringify(alt.eigene || {}))
+  };
+  renderBau();
+  show('bauen');
+}
+
+const bauAntworten = () => ({ ruecken: bau.ruecken, tempo: bau.tempo, geraete: BAU.geraeteFuerTour(config, bau.ort), eigene: bau.eigene });
+
+/** Das Arbeitsgewicht je Platz, als Gewicht der Grunduebung gerechnet — daraus startet eine neue Variante. */
+function bauAktuell() {
+  return Object.fromEntries(KAT.SLOTS.map(slot => {
+    const id = P.aktivFuer(state, slot, config), l = state.lifts[id], v = KAT.variante(id);
+    return [slot, l ? l.weight / ((id !== slot && v) ? v.anteil : 1) : 0];
+  }));
+}
+
+function bauWahl(feld, werte, key) {
+  return `<div class="bau-wahl">${werte.map(w => `<button type="button" data-feld="${feld}" data-w="${w}" class="${bau[feld] === w ? 'an' : ''}">
+    <b>${escHtml(t(`${key}.${w}`))}</b><span>${escHtml(t(`${key}.${w}Text`))}</span></button>`).join('')}</div>`;
+}
+
+const kgText = x => String(+Number(x).toFixed(2));
+
+function bauZeile(p, fehlt, aktuell, geraete) {
+  const slot = escHtml(t('bau.slot.' + p.slot));
+  if (!p.variante) {
+    return `<div class="bau-zeile"><div class="slot">${slot}</div><p class="detail">${escHtml(t('bau.warum.nichtsMachbar'))}</p></div>`;
+  }
+  const v = KAT.variante(p.variante);
+  const schema = `${p.sets}×${p.repsMax ? `${p.reps}–${p.repsMax}` : p.reps}`;
+  const modell = p.modell === 'doppelt' ? t('bau.modell.doppelt') : p.halten > 1 ? t('bau.modell.halten', { n: p.halten }) : t('bau.modell.linear');
+  const rnd = v.rundung || config.rounding;
+  const vorhanden = config.lifts[p.variante] && state.lifts[p.variante];
+  const start = p.variante === p.slot ? '' : t('bau.start', { kg: kgText(vorhanden ? state.lifts[p.variante].weight : Math.max(rnd, P.roundTo(aktuell[p.slot] * v.anteil, rnd))) });
+  const details = [schema, modell, t('bau.schritt.kg', { kg: kgText(p.increment) }), start].filter(Boolean).join(' · ');
+  const warum = p.gruende.map(g => t('bau.warum.' + g)).join(' ');
+  const anders = fehlt.find(f => f.slot === p.slot);
+  const eigen = bau.eigene[p.slot] || {};
+  const optionen = KAT.variantenFuer(p.slot).filter(x => x.id === p.variante || BAU.machbar(x, geraete))
+    .map(x => `<option value="${escHtml(x.id)}"${x.id === p.variante ? ' selected' : ''}>${escHtml(x.name)}</option>`).join('');
+  const modelle = ['', ...BAU.EIGENE_MODELLE].map(m =>
+    `<option value="${m}"${(eigen.modell || '') === m ? ' selected' : ''}>${escHtml(m ? (m === 'halten' ? t('bau.modell.halten', { n: 2 }) : t('bau.modell.' + m)) : t('bau.modell.vorschlag'))}</option>`).join('');
+  return `<div class="bau-zeile" data-slot="${p.slot}">
+    <div class="slot">${slot}</div>
+    <div class="name">${escHtml(v.name)}</div>
+    <div class="detail">${escHtml(details)}</div>
+    <div class="detail">${escHtml(warum)}</div>
+    ${anders ? `<div class="detail">${escHtml(t('bau.fehltAnderswo', { orte: anders.orte.join(', ') }))}</div>` : ''}
+    <details data-slot="${p.slot}"><summary>${escHtml(t('bau.aendern'))}</summary>
+      <label>${escHtml(t('bau.uebung'))}<select data-slot="${p.slot}" data-was="variante">${optionen}</select></label>
+      <label>${escHtml(t('bau.fortschritt'))}<select data-slot="${p.slot}" data-was="modell">${modelle}</select></label>
+    </details></div>`;
+}
+
+function renderBau() {
+  const s = bau.schritt, box = $('bau-inhalt');
+  const offen = new Set([...box.querySelectorAll('details[open]')].map(d => d.dataset.slot));
+  $('bau-schritt').textContent = t('bau.schritt', { n: s + 1, m: BAU_SCHRITTE });
+  let html = '';
+  if (s === 0) {
+    html = `<h2>${escHtml(t('bau.ruecken.h'))}</h2>${bauWahl('ruecken', Object.keys(BAU.RUECKEN), 'bau.ruecken')}
+      <p class="fine">${escHtml(t('bau.rueckenHinweis'))}</p>
+      <h2>${escHtml(t('bau.vorlage.h'))}</h2>
+      <div class="bau-wahl">${BAU.VORLAGEN.map(v => `<button type="button" data-vorlage="${v.id}"><b>${escHtml(t('bau.vorlage.' + v.id))}</b><span>${escHtml(t('bau.vorlage.' + v.id + 'Text'))}</span></button>`).join('')}</div>`;
+  } else if (s === 1) {
+    const orte = G.gyms(config);
+    const ort = orte.find(o => o.id === bau.ort);
+    html = `<h2>${escHtml(t('bau.geraete.h'))}</h2>`;
+    if (!orte.length) html += `<p class="fine">${escHtml(t('bau.geraete.keinOrt'))}</p>`;
+    else {
+      html += `<p class="fine">${escHtml(t('bau.geraete.ort'))}</p><div class="bau-wahl">${orte.map(o => `<button type="button" data-ort="${escHtml(o.id)}" class="${o.id === bau.ort ? 'an' : ''}"><b>${escHtml(o.name)}</b></button>`).join('')}</div>`;
+      html += `<p class="fine">${escHtml(ort && ort.geraete.length ? t('bau.geraete.da', { liste: ort.geraete.map(G.geraetName).join(', ') }) : t('bau.geraete.nichts'))}</p>`;
+    }
+  } else if (s === 2) {
+    html = `<h2>${escHtml(t('bau.tempo.h'))}</h2>${bauWahl('tempo', BAU.TEMPOS, 'bau.tempo')}`;
+  } else {
+    const geraete = BAU.geraeteFuerTour(config, bau.ort);
+    const vs = BAU.schlageVor(bauAntworten());
+    const fehlt = BAU.fehltAnderswo(config, vs, bau.ort);
+    const aktuell = bauAktuell();
+    html = `<h2>${escHtml(t('bau.vorschlag.h'))}</h2><p class="fine">${escHtml(t('bau.vorschlag.lead'))}</p>${vs.map(p => bauZeile(p, fehlt, aktuell, geraete)).join('')}`;
+  }
+  box.innerHTML = html;
+  box.querySelectorAll('details').forEach(d => { d.open = offen.has(d.dataset.slot); });
+  $('bau-zurueck').textContent = t(s === 0 ? 'bau.abbrechen' : 'bau.zurueck');
+  $('bau-weiter').textContent = t(s === BAU_SCHRITTE - 1 ? 'bau.uebernehmen' : 'bau.weiter');
+  $('bau-fehler').innerHTML = '';
+
+  box.querySelectorAll('button[data-feld]').forEach(b => { b.onclick = () => { bau[b.dataset.feld] = b.dataset.w; bau.eigene = {}; renderBau(); }; });
+  box.querySelectorAll('button[data-ort]').forEach(b => { b.onclick = () => { bau.ort = b.dataset.ort; bau.eigene = {}; renderBau(); }; });
+  box.querySelectorAll('button[data-vorlage]').forEach(b => {
+    b.onclick = () => {
+      const v = BAU.VORLAGEN.find(x => x.id === b.dataset.vorlage);
+      bau.ruecken = v.antworten.ruecken; bau.tempo = v.antworten.tempo; bau.eigene = {}; bau.schritt = BAU_SCHRITTE - 1;
+      renderBau();
+    };
+  });
+  box.querySelectorAll('select[data-slot]').forEach(sel => {
+    sel.onchange = () => {
+      const slot = sel.dataset.slot, e = { ...(bau.eigene[slot] || {}) };
+      if (sel.value) e[sel.dataset.was] = sel.value; else delete e[sel.dataset.was];
+      if (Object.keys(e).length) bau.eigene[slot] = e; else delete bau.eigene[slot];
+      renderBau();
+    };
+  });
+}
+
+function verlasseBau() {
+  const aus = bau && bau.aus;
+  bau = null;
+  if (aus === 'backstage') zeigeBackstage(); else show('home');
+}
+
+async function uebernehmeBau() {
+  if (!confirm(t('bau.frage'))) return;
+  try {
+    const datei = await S.readFile('config.json');
+    if (!datei) throw new Error(t('bau.keineConfig'));
+    const alt = datei.data;
+    const vs = BAU.schlageVor(bauAntworten());
+    const r = BAU.wendeVorschlagAn(alt, vs, bauAktuell());
+    r.config.set = { ruecken: bau.ruecken, tempo: bau.tempo, ort: bau.ort, eigene: bau.eigene };
+    // Startgewichte nur fuer Varianten, die es noch nicht gab — wer sie schon
+    // trainiert hat, macht dort weiter.
+    const gewichte = Object.fromEntries(Object.entries(r.gewichte).filter(([id]) => !alt.lifts[id]));
+    await S.writeFile('config.json', r.config, 'Dein Set', datei.sha);
+    config = r.config;
+    state = P.ergaenzeLifts(state, config);
+    S.cache({ config, state });
+    const geaendert = Object.entries(r.tausch).some(([slot, ziel]) => ((state.tausch && state.tausch[slot]) || slot) !== ziel);
+    if (geaendert || Object.keys(gewichte).length) {
+      const log = BAU.tauschAnpassung(r.tausch, gewichte, new Date());
+      state = P.applyLog(state, config, log);
+      S.cache({ state });
+      await schreibeSchema(log, t('bau.gespeichert'));
+    } else banner(t('bau.gespeichert'), 'ok');
+    verlasseBau();
+    if ($('view-home') && !$('view-home').hidden) renderHome();
+  } catch (e) {
+    $('bau-fehler').innerHTML = `<p class="fine" style="color:var(--rot)">${escHtml(e.message)}</p>`;
+  }
+}
+
+$('bau-back').onclick = verlasseBau;
+$('bau-zurueck').onclick = () => { if (bau.schritt === 0) verlasseBau(); else { bau.schritt--; renderBau(); } };
+$('bau-weiter').onclick = () => { if (bau.schritt === BAU_SCHRITTE - 1) uebernehmeBau(); else { bau.schritt++; renderBau(); } };
+$('bs-set').onclick = () => oeffneBau('backstage');
+
+/** Welche Vorlage steht gerade — oder ein eigenes Set. */
+function renderSetStatus() {
+  const el = $('bs-set-status');
+  if (!el || !config) return;
+  const getauscht = state && state.tausch && Object.keys(state.tausch).length;
+  const v = getauscht ? null : BAU.istVorlage(config);
+  el.textContent = v ? t('set.statusVorlage', { name: t('bau.vorlage.' + v) }) : t('set.statusEigen');
+}
+
 /** Die Stange der Langhantel, aenderbar nach dem Setup. */
 function renderStange() {
   const box = $('bs-stangen');
@@ -5863,40 +6041,12 @@ async function speichereStange(kg) {
   }
 }
 
-/** Alt-Herren-Modus an einem bestehenden Programm ein- oder ausschalten. */
-function renderAltHerren() {
-  const knopf = $('bs-alt');
-  if (!knopf) return;
-  const an = !!config && E.istAltHerren(config);
-  $('bs-alt-status').textContent = t(an ? 'alt.statusAn' : 'alt.statusAus');
-  knopf.textContent = t(an ? 'alt.aus' : 'alt.an');
-  knopf.disabled = !config;
-  knopf.onclick = () => schalteAltHerren(!an);
-}
-
-async function schalteAltHerren(an) {
-  if (!config) return;
-  if (!confirm(t(an ? 'alt.frageAn' : 'alt.frageAus'))) return;
-  try {
-    const datei = await S.readFile('config.json');
-    if (!datei) throw new Error(t('msg.configNichtLesbar'));
-    const neu = E.setzeAltHerren(datei.data, an);
-    await S.writeFile('config.json', neu, an ? 'Alt-Herren-Modus an' : 'Alt-Herren-Modus aus', datei.sha);
-    config = neu;
-    S.cache({ config });
-    renderAltHerren();
-    banner(t(an ? 'alt.gespeichertAn' : 'alt.gespeichertAus'), 'ok');
-  } catch (e) {
-    banner(e.message, 'err', 8000);
-  }
-}
-
 function renderGymVerwaltung() {
   const box = $('gym-liste');
   if (!box) return;
   renderRechner();
   renderStange();
-  renderAltHerren();
+  renderSetStatus();
 
   // Ohne geladene Konfiguration entsteht hier KEIN Entwurf. Sonst waere er
   // leer, wuerde als Modulvariable haengen bleiben und beim naechsten

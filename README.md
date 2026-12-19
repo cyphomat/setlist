@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://cyphomat.github.io/setlist/"><img alt="App öffnen" src="https://img.shields.io/badge/App-öffnen-e8a23d?style=for-the-badge&labelColor=17161b"></a>
-  <img alt="Tests" src="https://img.shields.io/badge/Tests-4794%20grün-7fa65c?style=for-the-badge&labelColor=17161b">
+  <img alt="Tests" src="https://img.shields.io/badge/Tests-4814%20grün-7fa65c?style=for-the-badge&labelColor=17161b">
   <img alt="Build" src="https://img.shields.io/badge/Build-keiner-6f93ad?style=for-the-badge&labelColor=17161b">
   <img alt="Abhängigkeiten" src="https://img.shields.io/badge/Abhängigkeiten-0-a7a3ab?style=for-the-badge&labelColor=17161b">
   <a href="LICENSE"><img alt="Lizenz: MIT" src="https://img.shields.io/badge/Lizenz-MIT-c98a4b?style=for-the-badge&labelColor=17161b"></a>
@@ -197,7 +197,7 @@ Back Squat ist in beiden Workouts dabei und steigt darum doppelt so schnell.
 | **Wann du wieder da bist** | Hochrechnung je Übung aus deiner tatsächlichen Steigerungsrate bis zum Gewicht vor der Pause. „Erreicht" heißt gehoben, nicht zugeteilt. |
 | **Kraft je Kilo** | Arbeitsgewicht geteilt durch Körpergewicht, mit Verlauf. Im Defizit die ehrlichere Zahl — dort ist Halten schon Fortschritt. |
 | **Wo es klemmt** | Plateaus, bevor der Deload-Zähler sie meldet: wie lange ein Gewicht steht, Fehlversuche, und wie viele einzelne Sätze auf dem Ziel lagen. |
-| **Schonende Progression** | Wählbar beim Einrichten: 1,25-kg-Schritte bei Bank und Press, Rudern als 3×8–12 mit Doppelter Progression, jedes Gewicht zwei Einheiten halten. Im Backstage jederzeit an- und ausschaltbar. Je Übung in der `config.json` einstellbar: `progression` (`doppelt`, `amrap`), `halten`, `rounding`. |
+| **Bau dein Set** | Geführte Tour (Rücken, Geräte, Tempo) mit Vorschlag je Übung: Variante, Fortschrittsmodell, Schrittgröße. Jede Zeile änderbar, im Backstage jederzeit neu. Vorlagen: Klassisch, Schonend, Rückenfreundlich. Hier steht auch die frühere „Schonende Progression“: | Wählbar beim Einrichten: 1,25-kg-Schritte bei Bank und Press, Rudern als 3×8–12 mit Doppelter Progression, jedes Gewicht zwei Einheiten halten. Im Backstage jederzeit an- und ausschaltbar. Je Übung in der `config.json` einstellbar: `progression` (`doppelt`, `amrap`), `halten`, `rounding`. |
 | **Nach 5×5** | Muss ein Lift zweimal ohne neues Hoch in den Deload, steckt er fest. Beim Start schlägt die App dann den klassischen nächsten Schritt vor: **5×5 → 3×5 → 3×3** (Kreuzheben 1×5 → 1×3), gleiches Gewicht, weiter steigern. Nur mit deiner Zustimmung, als Anpassung im Log und unter *Tour → Kraft* jederzeit zurückzunehmen. |
 
 ### Rad und Kondition
@@ -540,7 +540,7 @@ JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc
 for t in tests/*.test.js; do $JSC --module-file=$t; done
 ```
 
-4794 Tests in 62 Dateien. Kein Build, keine Abhängigkeiten.
+4814 Tests in 62 Dateien. Kein Build, keine Abhängigkeiten.
 
 ### Browserproben (optional)
 

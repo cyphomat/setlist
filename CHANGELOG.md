@@ -10,6 +10,17 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-12-19.4
+
+### Neu
+- **Bau dein Set:** Eine geführte Tour in vier Schritten (Rücken, Geräte am Ort, Tempo, Vorschlag). Je Übung gibt es eine Variante, ein Fortschrittsmodell und eine Zeile „warum". Jede Zeile lässt sich ändern. Erst „Übernehmen“ schreibt: die Config und der Tausch als Anpassung im Verlauf.
+- Einstieg in der Einrichtung (Klassisch 5×5, Schonend oder Bau dein Set) und im Backstage unter „Dein Set“, dort jederzeit erneut.
+- Drei Vorlagen als Abkürzung: Klassisch, Schonend, Rückenfreundlich.
+- Der Rückenhinweis sagt klar: Vorliebe, kein Befund. Bei Schmerzen Arzt oder Physio.
+
+### Geändert
+- Der Backstage-Schalter „Schonende Progression“ ist in „Dein Set“ aufgegangen. Die Einrichtungs-Checkbox wurde zur Wahl der Steigerungsart.
+
 ## 2026-12-19.3
 
 ### Neu
