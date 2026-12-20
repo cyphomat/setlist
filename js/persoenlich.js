@@ -101,7 +101,7 @@ export function baueRekorde(eintraege) {
 /** Die gespeicherten Rekorde als Formularentwurf, je Uebung eine Zeile. */
 export function rekordEntwurf(config) {
   const rec = (config && config.records && config.records.programm) || {};
-  const lifts = (config && config.lifts) || {};
+  const lifts = Object.fromEntries(Object.entries((config && config.lifts) || {}).filter(([, d]) => !(d && d.ersetzt)));
   return Object.entries(lifts).map(([id, def]) => {
     const r = rec[id] || {};
     return {

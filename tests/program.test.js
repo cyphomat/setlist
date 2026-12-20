@@ -855,4 +855,60 @@ print('\n--- Offene Radtermine fuer den Kalender ---');
   eq('Doppelt: nur eine Schemastufe', P.schemaStufen(cfg.workouts.A[2]).length, 1);
 }
 
+{
+  print('\n--- Varianten im Zustand ---');
+  const cfg = JSON.parse(JSON.stringify(config));
+  cfg.lifts.row_brust = { name: 'Brustrudern', increment: 5, rounding: 5, start: 50, ersetzt: 'row', art: 'kabel', progression: 'doppelt' };
+  cfg.lifts.ohp_kh = { name: 'KH-Druecken', increment: 2, rounding: 2, start: 14, ersetzt: 'ohp', art: 'hantel' };
+  const tausch = (t, g = {}) => ({ date: '2026-09-02', type: 'anpassung', grund: 'tausch', tausch: t, gewichte: g });
+  let st = P.initialState(cfg);
+  eq('ohne Tausch besetzt die Grunduebung den Platz', P.aktivFuer(st, 'row', cfg), 'row');
+  eq('Plan ohne Tausch wie bisher', P.planWorkout(st, cfg, 'A').lifts[2].lift, 'row');
+  ok('Plan ohne Tausch: keine neuen Felder', P.planWorkout(st, cfg, 'A').lifts[2].slot === undefined && P.planWorkout(st, cfg, 'A').lifts[2].art === undefined);
+  eq('ohne Tausch sieht man fuenf Uebungen, keine Variante', P.sichtbareLifts(st, cfg).join(','), 'squat,bench,row,ohp,deadlift');
+
+  st = P.applyLog(st, cfg, tausch({ row: 'row_brust' }, { row_brust: 45 }));
+  eq('Tausch gesetzt', st.tausch.row, 'row_brust');
+  eq('Startgewicht der Variante', st.lifts.row_brust.weight, 45);
+  eq('Rudern steht auf der Variante', P.aktivFuer(st, 'row', cfg), 'row_brust');
+  const plan = P.planWorkout(st, cfg, 'A').lifts[2];
+  eq('Plan: Lift ist die Variante', plan.lift, 'row_brust');
+  eq('Plan: Platz bleibt row', plan.slot, 'row');
+  eq('Plan: Art kabel', plan.art, 'kabel');
+  eq('Plan: Gewicht der Variante', plan.weight, 45);
+  eq('Wochenplan nennt die Variante', P.planWeek(st, cfg, new Date(2026, 8, 7)).find(x => x.type === 'strength').detail.includes('Brustrudern'), true);
+  eq('sichtbar: Variante statt Grunduebung', P.sichtbareLifts(st, cfg).join(','), 'squat,bench,row_brust,ohp,deadlift');
+  eq('Grunduebung behaelt ihr Gewicht', st.lifts.row.weight, 32.5);
+
+  const e = (lift, weight, reps) => ({ lift, weight, sets: 3, target: 8, reps, success: reps.every(r => r >= 8), bewertung: reps.every(r => r >= 12) ? 'steigen' : reps.every(r => r >= 8) ? 'halten' : 'fehler' });
+  st = P.applyLog(st, cfg, { date: '2026-09-03', workout: 'A', type: 'strength', lifts: [e('row_brust', 45, [12, 12, 12])] });
+  eq('Variante steigt um ihren Schritt', st.lifts.row_brust.weight, 50);
+  eq('Grunduebung bleibt dabei stehen', st.lifts.row.weight, 32.5);
+
+  print('\n--- Untergrenze ohne Stange ---');
+  let sf = P.applyLog(P.initialState(cfg), cfg, tausch({ ohp: 'ohp_kh' }, { ohp_kh: 14 }));
+  for (let i = 0; i < 3; i++) sf = P.applyLog(sf, cfg, { date: `2026-09-0${4 + i}`, workout: 'B', type: 'strength', lifts: [{ lift: 'ohp_kh', weight: sf.lifts.ohp_kh.weight, sets: 5, target: 5, reps: [5, 4, 3, 3, 2], success: false, bewertung: 'fehler' }] });
+  eq('Deload einer Hantel-Variante faellt nicht auf die Stange (20)', sf.lifts.ohp_kh.weight, 12);
+  const mini = P.applyLog(P.initialState(cfg), cfg, tausch({ ohp: 'ohp_kh' }, { ohp_kh: 1 }));
+  eq('Gewicht unter dem Schritt wird auf den Schritt gehoben', mini.lifts.ohp_kh.weight, 2);
+  eq('Untergrenze an der Stange bleibt die Stange', P.untergrenze(cfg, cfg.lifts.squat), 20);
+
+  print('\n--- Zurueck und ungueltige Tausche ---');
+  let z = P.applyLog(st, cfg, tausch({ row: 'row' }));
+  ok('Tausch zurueck loescht den Eintrag', z.tausch === undefined);
+  eq('Grunduebung besetzt den Platz wieder', P.aktivFuer(z, 'row', cfg), 'row');
+  eq('Die Variante behaelt ihr Gewicht fuers naechste Mal', z.lifts.row_brust.weight, 50);
+  z = P.applyLog(st, cfg, tausch({ row: 'ohp_kh' }));
+  eq('Variante eines anderen Platzes wird ignoriert', z.tausch.row, 'row_brust');
+  z = P.applyLog(st, cfg, tausch({ row: 'gibt_es_nicht' }));
+  eq('unbekannte Uebung wird ignoriert', z.tausch.row, 'row_brust');
+  ok('Zustand wird aus Logs abgeleitet', JSON.stringify(P.deriveState(cfg, [tausch({ row: 'row_brust' }, { row_brust: 45 }), { date: '2026-09-03', workout: 'A', type: 'strength', lifts: [e('row_brust', 45, [12, 12, 12])] }]).lifts.row_brust) === JSON.stringify(st.lifts.row_brust));
+  eq('Config ohne die Variante: Tausch greift nicht', P.aktivFuer({ tausch: { row: 'weg' }, lifts: { row: {} } }, 'row', config), 'row');
+  eq('Rueckweg nach dem Tausch: Zaehler der Variante frisch', st.lifts.row_brust.fails, 0);
+
+  print('\n--- Alte Logs: nichts aendert sich ---');
+  const alt = [{ date: '2026-09-01', workout: 'A', lifts: [win('squat', 47.5), win('bench', 35), win('row', 32.5)] }];
+  eq('ohne Variante in der Config derselbe Zustand', JSON.stringify(P.deriveState(config, alt).lifts), JSON.stringify(P.deriveState(cfg, alt).lifts.squat ? Object.fromEntries(Object.entries(P.deriveState(cfg, alt).lifts).filter(([k]) => config.lifts[k])) : {}));
+}
+
 print(`\n========== Gesamt: ${pass} bestanden, ${fail} fehlgeschlagen ==========\n`);

@@ -119,4 +119,18 @@ const eigen = JSON.parse(vorher); eigen.lifts.bench.increment = 1;
 eq('Eigene Werte sind keine Vorlage', B.istVorlage(eigen), null);
 eq('Ohne Config kein Fehler', B.istVorlage(null), null);
 
+print('\n--- Von der Tour bis zum Plan ---');
+{
+  const res = B.wendeVorschlagAn(basis, B.schlageVor({ ruecken: 'zwickt', tempo: 'ruhig' }), aktuell);
+  let st = P.initialState(res.config);
+  st = P.applyLog(st, res.config, { date: '2026-09-01', type: 'anpassung', grund: 'tausch', finished: '2026-09-01T10:00:00Z', tausch: res.tausch, gewichte: res.gewichte });
+  const plan = P.planWorkout(st, res.config, 'A');
+  eq('Plan A: Rudern ist Brustrudern', plan.lifts[2].lift, 'row_brust');
+  eq('Plan A: Gewicht aus dem Anteil', plan.lifts[2].weight, 50);
+  eq('Plan A: 3x8 mit Bereich bis 12', `${plan.lifts[2].sets}x${plan.lifts[2].reps}-${plan.lifts[2].repsMax}`, '3x8-12');
+  eq('Plan B: Kreuzheben ist Rack Pull', P.planWorkout(st, res.config, 'B').lifts[2].lift, 'deadlift_rack');
+  ok('Rack Pull bleibt eine Stangenuebung (keine art)', P.planWorkout(st, res.config, 'B').lifts[2].art === undefined);
+  eq('Zurueck zur Grunduebung ueber denselben Weg', P.planWorkout(P.applyLog(st, res.config, { date: '2026-09-02', type: 'anpassung', grund: 'tausch', finished: '2026-09-02T10:00:00Z', tausch: { row: 'row', deadlift: 'deadlift' } }), res.config, 'A').lifts[2].lift, 'row');
+}
+
 print(`\n========== Gesamt: ${pass} bestanden, ${fail} fehlgeschlagen ==========\n`);
