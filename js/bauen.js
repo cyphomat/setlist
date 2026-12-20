@@ -8,6 +8,7 @@
 
 import { SLOTS, STANDARD_AUSSTATTUNG, variantenFuer, variante } from './katalog.js';
 import { roundTo } from './program.js';
+import * as G from './geraete.js';
 
 /** Wie viel Rueckenbelastung die Antwort zulaesst (siehe katalog.js). */
 export const RUECKEN = { gut: 3, zwickt: 2, schonen: 1 };
@@ -100,6 +101,31 @@ export function schlageVor(antworten, slots = SLOTS) {
     const { variante: v, gruende } = waehleVariante(slot, ruecken, a.geraete);
     if (!v) { out.push({ slot, variante: null, gruende }); continue; }
     out.push({ slot, variante: v.id, name: v.name, art: v.art, anteil: v.anteil, ...plane(slot, v, tempo), gruende });
+  }
+  return out;
+}
+
+/**
+ * Welche Geraete gelten fuer die Tour? Ist gar kein Ort eingerichtet, gibt
+ * es nichts zu filtern ("alles an" ohne die seltene Hex-Bar), also `null`.
+ * Sonst zaehlt, was am gewaehlten Ort steht.
+ */
+export function geraeteFuerTour(config, gymId) {
+  return G.gyms(config).length ? G.aktiveGeraete(config, gymId) : null;
+}
+
+/**
+ * Wo ein Vorschlag nicht aufgeht: je Platz die Orte, an denen die gewaehlte
+ * Variante nicht machbar ist. Leere Liste, wenn ueberall alles da ist.
+ */
+export function fehltAnderswo(config, vorschlag, gymId) {
+  const orte = G.gyms(config).filter(o => o.id !== gymId);
+  const out = [];
+  for (const p of vorschlag) {
+    const v = p.variante && variante(p.variante);
+    if (!v) continue;
+    const fehlt = orte.filter(o => !machbar(v, o.geraete)).map(o => o.name);
+    if (fehlt.length) out.push({ slot: p.slot, variante: p.variante, orte: fehlt });
   }
   return out;
 }

@@ -24,10 +24,22 @@ export const GERAETE = [
   { id: 'assaultbike',    name: 'Assault Bike' },
   { id: 'zwiftride',      name: 'Zwift Ride' },
   { id: 'festhanteln',    name: 'Feste Hanteln' },
-  { id: 'baender',        name: 'Widerstandsbänder' }
+  { id: 'baender',        name: 'Widerstandsbänder' },
+  { id: 'kabelzug',       name: 'Kabelzug' },
+  { id: 'rack',           name: 'Rack oder Böcke' },
+  { id: 'beinpresse',     name: 'Beinpresse' },
+  { id: 'brustrudern',    name: 'Rudermaschine mit Brustpolster' },
+  { id: 'hexbar',         name: 'Hex-Bar' }
 ];
 
 export const ALLE_GERAETE = GERAETE.map(g => g.id);
+
+/**
+ * Womit ein neuer Ort startet: alles, nur nicht die Hex-Bar. Sie ist selten,
+ * und ein Ort, der sie von Anfang an "hat", wuerde Vorschlaege machen, die
+ * kaum jemand ausfuehren kann. Wer eine hat, hakt sie an.
+ */
+export const STANDARD_ORT = ALLE_GERAETE.filter(g => g !== 'hexbar');
 const BEKANNT = new Set(ALLE_GERAETE);
 
 /** Anzeigename zu einer Kennung — unbekannte Kennung bleibt sichtbar. */
@@ -45,10 +57,11 @@ export function vorlagen() {
   return [
     { id: 'home', name: 'Homegym',
       geraete: ['kurzhantel', 'kettlebell', 'springseil', 'zwiftride'] },
-    { id: 'box', name: 'Crossfit Box', geraete: [...ALLE_GERAETE] },
+    { id: 'box', name: 'Crossfit Box', geraete: [...STANDARD_ORT] },
     { id: 'studio', name: 'Studio',
       geraete: ['langhantel', 'kurzhantel', 'kettlebell', 'klimmzugstange',
-                'latzug', 'box', 'rudergeraet', 'assaultbike'] }
+                'latzug', 'box', 'rudergeraet', 'assaultbike',
+                'kabelzug', 'rack', 'beinpresse', 'brustrudern'] }
   ];
 }
 
@@ -373,7 +386,7 @@ export function neuerGym(name, vorhandene = []) {
   const belegt = new Set(vorhandene.map(g => g.id));
   let id = basis, n = 2;
   while (belegt.has(id)) id = `${basis}-${n++}`;
-  return { id, name: name || 'Neuer Ort', geraete: [...ALLE_GERAETE] };
+  return { id, name: name || 'Neuer Ort', geraete: [...STANDARD_ORT] };
 }
 
 /**
