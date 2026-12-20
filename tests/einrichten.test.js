@@ -104,4 +104,47 @@ ok('Rest der Config bleibt', E.setzeStange(basis, 10).week === basis.week && E.s
 ok('Original bleibt unveraendert', (E.setzeStange(basis, 10), basis.bar === 20));
 ok('alle Einrichtungs-Stangen sind erlaubt', [20, 15, 10].every(k => E.STANGEN.includes(k)));
 
+print('\n--- Alt-Herren-Modus ---');
+{
+  const normal = E.baueConfig(E.standardEntwurf());
+  ok('ohne Schalter bleibt alles wie vorher', !normal.lifts.row.progression && !normal.lifts.bench.halten && normal.workouts.A[2].repsMax === undefined);
+  const alt = E.baueConfig({ ...E.standardEntwurf(), altHerren: true });
+  eq('Bank steigt um 1,25', alt.lifts.bench.increment, 1.25);
+  eq('Bank rundet auf 1,25', alt.lifts.bench.rounding, 1.25);
+  eq('Rudern: Doppelte Progression', alt.lifts.row.progression, 'doppelt');
+  eq('Rudern im Workout: 3 Saetze', alt.workouts.A[2].sets, 3);
+  eq('Rudern im Workout: 8 bis 12', `${alt.workouts.A[2].reps}-${alt.workouts.A[2].repsMax}`, '8-12');
+  eq('Kreuzheben bleibt 1x5', `${alt.workouts.B[2].sets}x${alt.workouts.B[2].reps}`, '1x5');
+  eq('Kreuzheben haelt zwei Einheiten', alt.lifts.deadlift.halten, 2);
+  ok('Standard-Config bleibt unveraendert (keine geteilte Referenz)', normal.workouts.A[2].reps === 5 && E.WORKOUTS.A[2].reps === 5);
+  const ohneRudern = E.standardEntwurf();
+  ohneRudern.lifts = ohneRudern.lifts.filter(l => l.id !== 'row');
+  ohneRudern.altHerren = true;
+  const c = E.baueConfig(ohneRudern);
+  ok('fehlende Uebung wird nicht angelegt', !c.lifts.row);
+  const st = P.initialState(alt);
+  eq('Startzustand baut sich aus der Alt-Herren-Config', st.lifts.bench.weight, 30);
+}
+
+print('\n--- Modus an bestehender Config ---');
+{
+  const normal = E.baueConfig(E.standardEntwurf());
+  ok('normale Config ist nicht Alt-Herren', !E.istAltHerren(normal));
+  const an = E.setzeAltHerren(normal, true);
+  ok('danach erkannt', E.istAltHerren(an));
+  ok('Original bleibt unveraendert', !E.istAltHerren(normal) && normal.lifts.bench.increment === 2.5);
+  eq('Bank 1,25', an.lifts.bench.increment, 1.25);
+  const aus = E.setzeAltHerren(an, false);
+  ok('Ausschalten: nicht mehr erkannt', !E.istAltHerren(aus));
+  eq('Ausschalten: Bank wieder 2,5', aus.lifts.bench.increment, 2.5);
+  eq('Ausschalten: Kreuzheben wieder 5', aus.lifts.deadlift.increment, 5);
+  eq('Ausschalten: Rudern wieder 5x5', `${aus.workouts.A[2].sets}x${aus.workouts.A[2].reps}`, '5x5');
+  ok('Ausschalten: keine Reste', aus.lifts.row.progression === undefined && aus.lifts.bench.halten === undefined && aus.lifts.bench.rounding === undefined && aus.workouts.A[2].repsMax === undefined);
+  eq('Hin und zurueck ergibt die Ausgangs-Config', JSON.stringify(aus), JSON.stringify(normal));
+  const eigen = JSON.parse(JSON.stringify(an));
+  eigen.workouts.A[2].reps = 6;
+  ok('eigenes Rudern-Schema bleibt beim Ausschalten', E.setzeAltHerren(eigen, false).workouts.A[2].reps === 6);
+  ok('Config ohne Lifts bricht nicht', E.istAltHerren({ lifts: {} }) === false);
+}
+
 print(`\n========== Gesamt: ${pass} bestanden, ${fail} fehlgeschlagen ==========\n`);

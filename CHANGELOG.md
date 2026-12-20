@@ -10,6 +10,19 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-12-19.1
+
+### Neu
+- **Schonende Progression (Etappe 1):** Beim Einrichten gibt es einen Schalter. Bank und Press steigen in 1,25-kg-Schritten, das Rudern wird zu 3×8–12 mit Doppelter Progression (erst wenn alle Sätze 12 schaffen, steigt das Gewicht), ein Gewicht wird zwei Einheiten gehalten, das Kreuzheben bleibt 1×5.
+- **Auch für bestehende Programme:** Im Backstage unter *Orte* lässt sich die Schonende Progression an- und ausschalten. Arbeitsgewichte bleiben, ausgeschaltet gehen Schritte und Satzschema auf die Einrichtungs-Werte zurück.
+- **Progressionsmodelle je Übung in der `config.json`:** `progression: "doppelt"` (mit `repsMax` im Workout-Slot), `"amrap"` (letzter Satz offen, ab 10 Wiederholungen doppelter Schritt), `halten: n` (Gewicht n Einheiten wiederholen) und `rounding` je Übung.
+
+### Behoben
+- Ein `increment` von 1,25 wurde bei der globalen Rundung auf 2,5 kg zu 2,5 kg. Mit `rounding: 1.25` je Übung steigt es wirklich um 1,25.
+
+### Bleibt wie es war
+- Alte Einheiten ergeben denselben Zustand wie vorher. Ohne `progression` gilt die bisherige Regel.
+
 ## 2026-12-17.3
 
 ### Neu

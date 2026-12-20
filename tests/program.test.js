@@ -783,4 +783,76 @@ print('\n--- Offene Radtermine fuer den Kalender ---');
   eq('Kraft kommt nie dazu', offen(0, true, MO).some(e => e.type === 'strength'), false);
 }
 
+{
+  print('\n--- Progressionsmodelle ---');
+  const slot = { sets: 3, reps: 8, repsMax: 12 };
+  const dopp = { progression: 'doppelt' };
+  eq('Doppelt: alle auf Obergrenze steigt', P.bewerte(dopp, slot, [12, 12, 12]), 'steigen');
+  eq('Doppelt: dazwischen haelt', P.bewerte(dopp, slot, [12, 10, 9]), 'halten');
+  eq('Doppelt: unter Untergrenze ist Fehler', P.bewerte(dopp, slot, [12, 8, 7]), 'fehler');
+  eq('Doppelt: fehlender Satz ist Fehler', P.bewerte(dopp, slot, [12, 12]), 'fehler');
+  eq('ohne Modell wie bisher: geschafft', P.bewerte({}, { sets: 5, reps: 5 }, [5, 5, 5, 5, 5]), 'steigen');
+  eq('ohne Modell wie bisher: verfehlt', P.bewerte({}, { sets: 5, reps: 5 }, [5, 5, 5, 4, 3]), 'fehler');
+  const amrap = { progression: 'amrap' };
+  eq('AMRAP: Ziel im letzten Satz steigt normal', P.bewerte(amrap, { sets: 3, reps: 5 }, [5, 5, 7]), 'steigen');
+  eq('AMRAP: 10 im letzten Satz doppelter Schritt', P.bewerte(amrap, { sets: 3, reps: 5 }, [5, 5, 10]), 'steigen2');
+  eq('AMRAP: letzter Satz unter Ziel ist Fehler', P.bewerte(amrap, { sets: 3, reps: 5 }, [5, 5, 4]), 'fehler');
+
+  const cfg = JSON.parse(JSON.stringify(config));
+  cfg.lifts.row = { name: 'Rudern', increment: 2.5, start: 30, progression: 'doppelt' };
+  cfg.workouts.A[2] = { lift: 'row', sets: 3, reps: 8, repsMax: 12 };
+  cfg.lifts.bench = { name: 'Bank', increment: 1.25, rounding: 1.25, halten: 2, start: 35 };
+  cfg.lifts.deadlift = { name: 'KH', increment: 5, start: 60, progression: 'amrap' };
+  let st = P.initialState(cfg);
+  const log = (e, extra = {}) => ({ date: '2026-09-01', workout: 'A', type: 'strength', lifts: e, ...extra });
+  const eintrag = (lift, weight, sets, reps, bewertung) => ({ lift, weight, sets, target: 5, reps, success: reps.every(r => r >= 5), bewertung });
+
+  st = P.applyLog(st, cfg, log([eintrag('row', 30, 3, [10, 9, 8], 'halten')]));
+  eq('Doppelt halten: Gewicht bleibt', st.lifts.row.weight, 30);
+  eq('Doppelt halten: kein Fehler gezaehlt', st.lifts.row.fails, 0);
+  st = P.applyLog(st, cfg, log([eintrag('row', 30, 3, [12, 12, 12], 'steigen')]));
+  eq('Doppelt steigen: Gewicht + Schritt', st.lifts.row.weight, 32.5);
+
+  st = P.applyLog(st, cfg, log([eintrag('bench', 35, 5, [5, 5, 5, 5, 5], 'steigen')]));
+  eq('halten 2: erste Einheit bleibt bei 35', st.lifts.bench.weight, 35);
+  eq('halten 2: Zaehler steht auf 1', st.lifts.bench.gehalten, 1);
+  st = P.applyLog(st, cfg, log([eintrag('bench', 35, 5, [5, 5, 5, 5, 5], 'steigen')]));
+  eq('halten 2: zweite Einheit steigt um 1,25', st.lifts.bench.weight, 36.25);
+  ok('halten 2: Zaehler wieder weg', st.lifts.bench.gehalten === undefined);
+  st = P.applyLog(st, cfg, log([eintrag('bench', 36.25, 5, [5, 5, 5, 4, 3], 'fehler')]));
+  eq('Fehler: Gewicht bleibt', st.lifts.bench.weight, 36.25);
+  eq('Fehler: Fehlerzaehler 1', st.lifts.bench.fails, 1);
+
+  st = P.applyLog(st, cfg, log([eintrag('deadlift', 60, 1, [10], 'steigen2')]));
+  eq('AMRAP 10: doppelter Schritt', st.lifts.deadlift.weight, 70);
+
+  print('\n--- Alte Logs, gleicher Zustand ---');
+  const alt = [
+    { date: '2026-09-01', workout: 'A', lifts: [win('squat', 47.5), win('bench', 35), win('row', 32.5)] },
+    { date: '2026-09-03', workout: 'B', lifts: [win('squat', 50), win('ohp', 25), win('deadlift', 60, 1)] },
+    { date: '2026-09-05', workout: 'A', lifts: [lose('squat', 52.5), win('bench', 37.5), win('row', 35)] }
+  ];
+  const mit = alt.map(l => ({ ...l, lifts: l.lifts.map(e => ({ ...e, bewertung: e.success ? 'steigen' : 'fehler' })) }));
+  eq('Zustand ohne Bewertung == mit Bewertung', JSON.stringify(P.deriveState(config, alt).lifts), JSON.stringify(P.deriveState(config, mit).lifts));
+  eq('alter Log: Kniebeuge nach Fehler bleibt', P.deriveState(config, alt).lifts.squat.weight, 52.5);
+
+  print('\n--- Rundung je Lift ---');
+  const kl = JSON.parse(JSON.stringify(config));
+  kl.lifts.bench.increment = 1.25;
+  const ohneRnd = P.applyLog(P.initialState(kl), kl, log([eintrag('bench', 35, 5, [5, 5, 5, 5, 5], 'steigen')]));
+  eq('global gerundet: 1,25 wird zu 37,5', ohneRnd.lifts.bench.weight, 37.5);
+  kl.lifts.bench.rounding = 1.25;
+  const mitRnd = P.applyLog(P.initialState(kl), kl, log([eintrag('bench', 35, 5, [5, 5, 5, 5, 5], 'steigen')]));
+  eq('Rundung je Lift: 1,25 wird zu 36,25', mitRnd.lifts.bench.weight, 36.25);
+
+  print('\n--- Plan zeigt den Wiederholungsbereich ---');
+  const plan = P.planWorkout(P.initialState(cfg), cfg, 'A');
+  eq('Rudern im Plan: 3 Saetze', plan.lifts[2].sets, 3);
+  eq('Rudern im Plan: repsMax 12', plan.lifts[2].repsMax, 12);
+  ok('Kniebeuge ohne repsMax', plan.lifts[0].repsMax === undefined);
+  eq('Anzeige Bereich', P.repsText(plan.lifts[2]), '8–12');
+  eq('Anzeige ohne Bereich', P.repsText(plan.lifts[0]), '5');
+  eq('Doppelt: nur eine Schemastufe', P.schemaStufen(cfg.workouts.A[2]).length, 1);
+}
+
 print(`\n========== Gesamt: ${pass} bestanden, ${fail} fehlgeschlagen ==========\n`);

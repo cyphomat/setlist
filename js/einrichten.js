@@ -22,6 +22,72 @@ export const WORKOUTS = {
   B: [{ lift: 'squat', sets: 5, reps: 5 }, { lift: 'ohp', sets: 5, reps: 5 }, { lift: 'deadlift', sets: 1, reps: 5 }]
 };
 
+/**
+ * Alt-Herren-Modus: gelenk- und rueckenschonender, mit Fortschritt in kleinen
+ * Schritten statt Gewichtssprung. Die App rundet bei der Vorgabe nie weg:
+ * Bank und Press steigen um 1,25 kg und halten ein Gewicht zwei Einheiten,
+ * das Rudern steigt ueber Wiederholungen (3x8-12), das Kreuzheben bleibt 1x5.
+ * Nur Uebungen, die es im Entwurf gibt, werden angefasst.
+ */
+export const ALT_HERREN = {
+  lifts: {
+    bench:    { increment: 1.25, rounding: 1.25, halten: 2 },
+    ohp:      { increment: 1.25, rounding: 1.25, halten: 2 },
+    row:      { progression: 'doppelt' },
+    deadlift: { increment: 2.5, halten: 2 }
+  },
+  slots: {
+    row: { sets: 3, reps: 8, repsMax: 12 }
+  }
+};
+
+export function wendeAltHerrenAn(config) {
+  for (const [id, felder] of Object.entries(ALT_HERREN.lifts)) {
+    if (config.lifts[id]) Object.assign(config.lifts[id], felder);
+  }
+  for (const slots of Object.values(config.workouts)) {
+    for (const slot of slots) {
+      const neu = ALT_HERREN.slots[slot.lift];
+      if (neu) Object.assign(slot, neu);
+    }
+  }
+  return config;
+}
+
+/** Steht der Alt-Herren-Modus in dieser Config? Prueft jede vorhandene Uebung des Presets. */
+export function istAltHerren(config) {
+  const ids = Object.keys(ALT_HERREN.lifts).filter(id => config && config.lifts && config.lifts[id]);
+  if (!ids.length) return false;
+  return ids.every(id => Object.entries(ALT_HERREN.lifts[id]).every(([k, v]) => config.lifts[id][k] === v));
+}
+
+/**
+ * Den Modus an einer bestehenden Config ein- oder ausschalten, ohne das
+ * Original anzufassen. Arbeitsgewichte stehen im Zustand und bleiben
+ * unberuehrt. Ausschalten stellt die Standardwerte der Einrichtung wieder
+ * her — wer selbst andere Schritte hatte, bekommt die Standardschritte.
+ */
+export function setzeAltHerren(config, an) {
+  const neu = JSON.parse(JSON.stringify(config));
+  if (an) return wendeAltHerrenAn(neu);
+  for (const [id, felder] of Object.entries(ALT_HERREN.lifts)) {
+    const l = neu.lifts[id];
+    if (!l) continue;
+    for (const k of Object.keys(felder)) if (k !== 'increment') delete l[k];
+    const std = STANDARD_LIFTS.find(s => s.id === id);
+    if (std) l.increment = std.increment;
+  }
+  for (const slots of Object.values(neu.workouts || {})) {
+    for (const slot of slots) {
+      const preset = ALT_HERREN.slots[slot.lift];
+      if (!preset || !Object.entries(preset).every(([k, v]) => slot[k] === v)) continue;
+      const std = Object.values(WORKOUTS).flat().find(s => s.lift === slot.lift);
+      slot.sets = std.sets; slot.reps = std.reps; delete slot.repsMax;
+    }
+  }
+  return neu;
+}
+
 /** Vorrat an Radeinheiten, falls jemand Radtage einplant. */
 export const STANDARD_RIDES = [
   { label: 'Grundlage Z2', detail: '60–90 Min ruhig, Zone 2, Gespräch möglich' },
@@ -113,6 +179,8 @@ export function baueConfig(entwurf) {
   // rides nur anlegen, wenn es auch Radtage gibt — ein leeres Array waere
   // genau die Falle, die den Startbildschirm frueher hat sterben lassen.
   if (e.radtage.length) config.rides = STANDARD_RIDES.map(r => ({ ...r }));
+
+  if (e.altHerren) wendeAltHerrenAn(config);
 
   return config;
 }
