@@ -7,7 +7,7 @@
 // die Formulierung gehoert in die Sprachschicht.
 
 import { SLOTS, STANDARD_AUSSTATTUNG, variantenFuer, variante } from './katalog.js';
-import { roundTo } from './program.js';
+import { roundTo, ymd } from './program.js';
 import * as G from './geraete.js';
 
 /** Wie viel Rueckenbelastung die Antwort zulaesst (siehe katalog.js). */
@@ -88,9 +88,23 @@ export function plane(slot, v, tempo) {
   return p;
 }
 
+/** Fortschrittsmodelle, die man je Platz von Hand waehlen kann. */
+export const EIGENE_MODELLE = ['linear', 'halten', 'doppelt'];
+
+/** Eine eigene Modellwahl auf eine geplante Zeile legen. */
+function ueberschreibeModell(p, slot, modell) {
+  const g = GRUND[slot];
+  if (modell === 'doppelt') return Object.assign(p, { modell: 'doppelt', halten: 1, sets: 3, reps: 8, repsMax: 12 });
+  Object.assign(p, { modell: 'linear', halten: modell === 'halten' ? 2 : 1, sets: g.sets, reps: g.reps, repsMax: null });
+  return p;
+}
+
 /**
  * Der Vorschlag: je Platz eine Zeile.
- * antworten: { ruecken: 'gut'|'zwickt'|'schonen', tempo: 'zuegig'|'ruhig'|'sehr-ruhig', geraete: [..]|null }
+ * antworten: { ruecken: 'gut'|'zwickt'|'schonen', tempo: 'zuegig'|'ruhig'|'sehr-ruhig', geraete: [..]|null,
+ *              eigene: { <platz>: { variante, modell } } }
+ * `eigene` sind die Aenderungen, die jemand an einer Zeile vorgenommen hat;
+ * sie schlagen den Vorschlag, solange die Variante machbar ist.
  */
 export function schlageVor(antworten, slots = SLOTS) {
   const a = antworten || {};
@@ -98,9 +112,14 @@ export function schlageVor(antworten, slots = SLOTS) {
   const ruecken = RUECKEN[a.ruecken] ? a.ruecken : 'gut';
   const out = [];
   for (const slot of slots) {
-    const { variante: v, gruende } = waehleVariante(slot, ruecken, a.geraete);
+    let { variante: v, gruende } = waehleVariante(slot, ruecken, a.geraete);
+    const eigen = (a.eigene && a.eigene[slot]) || {};
+    const gewuenscht = eigen.variante && variantenFuer(slot).find(x => x.id === eigen.variante);
+    if (gewuenscht && machbar(gewuenscht, a.geraete)) { v = gewuenscht; gruende = ['eigen']; }
     if (!v) { out.push({ slot, variante: null, gruende }); continue; }
-    out.push({ slot, variante: v.id, name: v.name, art: v.art, anteil: v.anteil, ...plane(slot, v, tempo), gruende });
+    const p = { slot, variante: v.id, name: v.name, art: v.art, anteil: v.anteil, ...plane(slot, v, tempo), gruende };
+    if (EIGENE_MODELLE.includes(eigen.modell)) { ueberschreibeModell(p, slot, eigen.modell); if (!gruende.includes('eigen')) gruende.push('eigen'); }
+    out.push(p);
   }
   return out;
 }
@@ -187,6 +206,18 @@ export function wendeVorschlagAn(config, vorschlag, aktuell = {}) {
     }
   }
   return { config: neu, tausch, gewichte };
+}
+
+/** Der Log-Eintrag, der Tausch und Startgewichte in den Zustand schreibt. */
+export function tauschAnpassung(tausch, gewichte = {}, heute = new Date()) {
+  return {
+    date: ymd(heute),
+    type: 'anpassung',
+    grund: 'tausch',
+    finished: heute.toISOString(),
+    tausch: { ...tausch },
+    gewichte: { ...gewichte }
+  };
 }
 
 /** Was in der Config eines Platzes wirksam steht — fuer den Vergleich mit einer Vorlage. */

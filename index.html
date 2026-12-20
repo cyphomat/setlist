@@ -86,8 +86,12 @@
     <div id="ein-lifts"></div>
     <button id="ein-leer" class="btn ghost small" data-i18n="ein.leereStange">Überall mit der leeren Stange anfangen</button>
 
-    <label class="zugabe-check"><input type="checkbox" id="ein-alt"> <span data-i18n="ein.altHerren">Schonende Progression</span></label>
-    <p class="fine" data-i18n="ein.altHerrenHinweis">Kleinere Schritte (1,25 kg bei Bank und Press), Rudern über Wiederholungen statt Gewicht, ein Gewicht zwei Einheiten halten. Gedacht für Rücken und Gelenke, die nicht mehr jede Woche 2,5 kg mehr wollen.</p>
+    <h2 data-i18n="ein.art">Wie willst du steigern?</h2>
+    <div class="bau-wahl" id="ein-art">
+      <button type="button" data-art="klassisch"><b data-i18n="ein.art.klassisch">Klassisch 5×5</b><span data-i18n="ein.art.klassischText">Jede geschaffte Einheit mehr Gewicht. Der Standard.</span></button>
+      <button type="button" data-art="schonend"><b data-i18n="ein.art.schonend">Schonend</b><span data-i18n="ein.art.schonendText">Kleinere Schritte, ein Gewicht zwei Einheiten halten, Rudern über Wiederholungen.</span></button>
+      <button type="button" data-art="tour"><b data-i18n="ein.art.tour">Bau dein Set</b><span data-i18n="ein.art.tourText">Ein paar Fragen zu Rücken, Geräten und Tempo, danach ein Vorschlag je Übung.</span></button>
+    </div>
 
     <h2 data-i18n="ein.krafttage">Krafttage</h2>
     <p class="fine" data-i18n="ein.krafttageHinweis">Zwei pro Woche sind der Normalfall. Lass Erholung dazwischen.</p>
@@ -174,6 +178,23 @@
       <p id="lager-blase" class="lager-blase"></p>
       <span class="roadie sitzt"></span>
       <canvas id="lager-feuer" class="lager-feuer"></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- ============ BAU DEIN SET ============ -->
+<section id="view-bauen" class="view" hidden>
+  <header class="head">
+    <button id="bau-back" class="icon-btn" data-i18n-aria="aria.zurueck" aria-label="Zurück">‹</button>
+    <h1><span class="glow" data-i18n="bau.titel">Bau dein Set</span></h1>
+  </header>
+  <div class="pad">
+    <p class="fine" id="bau-schritt"></p>
+    <div id="bau-inhalt"></div>
+    <div id="bau-fehler"></div>
+    <div class="bau-nav">
+      <button id="bau-zurueck" class="btn ghost" type="button"></button>
+      <button id="bau-weiter" class="btn" type="button"></button>
     </div>
   </div>
 </section>
@@ -580,10 +601,10 @@
     <h2 data-i18n="stange.titel">Langhantel</h2>
     <p class="fine" data-i18n="stange.hinweis">Gewicht der leeren Stange. Plattenrechner und Aufwärmsätze rechnen damit.</p>
     <div class="themen" id="bs-stangen"></div>
-    <h2 data-i18n="alt.titel">Schonende Progression</h2>
-    <p class="fine" data-i18n="alt.hinweis">Bank und Press steigen um 1,25 kg, das Rudern läuft als 3×8–12 über Wiederholungen, jedes Gewicht wird zwei Einheiten gehalten. Arbeitsgewichte bleiben, wie sie sind.</p>
-    <p class="fine" id="bs-alt-status"></p>
-    <button id="bs-alt" class="btn ghost"></button>
+    <h2 data-i18n="set.titel">Dein Set</h2>
+    <p class="fine" data-i18n="set.hinweis">Variante, Fortschritt und Tempo für jede Übung: einmal durchfragen, danach jederzeit ändern.</p>
+    <p class="fine" id="bs-set-status"></p>
+    <button id="bs-set" class="btn ghost" data-i18n="set.bauen">Set bauen oder ändern</button>
     <h2 data-i18n="rechner.titel">Lastrechner</h2>
     <p class="fine" data-i18n="rechner.hinweis">Welche Scheiben an die Kugel oder die Kurzhantel? Gerechnet wird mit dem gespeicherten Ort.</p>
     <div id="rechner"></div>
