@@ -221,8 +221,13 @@ export function applyLog(state, config, log) {
   // wuerde eine Spasseinheit die Progression verschieben.
   if (log.type && log.type !== 'strength') {
     next.updated = new Date().toISOString();
+    // Physio steht nicht in der Historie: die fasst nur 100 Eintraege, taegliche
+    // Physio wuerde dort das Training verdraengen. Nur die vollen Tage zaehlen.
+    if (log.type === 'physio') {
+      if (log.vollstaendig) next.physioTage = [...new Set([...(next.physioTage || []), log.date])].sort().slice(-400);
+      return next;
+    }
     const eintrag = log.type === 'mobility' ? { date: log.date, type: 'mobility', uebung: log.uebung || '' }
-      : log.type === 'physio' ? { date: log.date, type: 'physio' }
       : log.type === 'checkin' ? { date: log.date, type: 'checkin', ja: !!log.ja }
       : { date: log.date, type: log.type, label: log.label || 'WOD', ...(log.type === 'kurs' ? { kurs: log.kurs || 'kettlebell', woche: log.woche, tag: log.tag, bewertung: log.bewertung } : {}) };
     next.history = [...(next.history || []), eintrag].slice(-100);

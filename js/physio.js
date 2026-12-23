@@ -70,6 +70,30 @@ export function rundeVoll(plan, logs, datum, neue) {
   return plan.uebungen.every(u => fertig.has(u.name));
 }
 
+/* ---------- Was Physio zaehlt ---------- */
+
+/** So viele Physio-Tage einer Woche fuellen einen Wochenplatz und halten Serie und Rang. */
+export const WOCHE_AB = 3;
+
+/** Die Tage mit mindestens einer vollen Runde, jeder einmal. `dazu`: schon bekannte Tage (state.physioTage). */
+export function physioTage(logs = [], dazu = []) {
+  const neu = (logs || []).filter(l => l && l.type === 'physio' && l.vollstaendig && l.date).map(l => l.date);
+  return [...new Set([...(dazu || []), ...neu])].sort();
+}
+
+const montag = tag => {
+  const d = new Date(`${tag}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+};
+
+/** Je Woche mit genug Physio-Tagen der Tag, an dem sie erreicht war. */
+export function physioWochen(tage = []) {
+  const je = new Map();
+  for (const d of [...new Set(tage)].sort()) je.set(montag(d), [...(je.get(montag(d)) || []), d]);
+  return [...je.values()].filter(w => w.length >= WOCHE_AB).map(w => w[WOCHE_AB - 1]);
+}
+
 /* ---------- Der gefuehrte Ablauf, in derselben Form wie mobkurs.js ---------- */
 
 /** Sekunden je Wiederholung: langsam runter, kurz halten, hoch. */

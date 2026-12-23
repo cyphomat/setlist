@@ -7,6 +7,7 @@ import { escHtml } from './sicher.js';
 import { t, tn, locale } from './i18n.js';
 import { mondayOf, ymd, PAUSE_AB, istTraining } from './program.js';
 import { pausenFenster, wocheInPause } from './verletzung.js';
+import { physioWochen } from './physio.js';
 
 export function daysSince(dateStr, today = new Date()) {
   if (!dateStr) return null;
@@ -100,7 +101,9 @@ export function directive(state, config, today = new Date(), letzterLog = null, 
   // Eine Woche nur auf dem Rad haelt die Serie genauso wie eine im Studio —
   // dieselbe Rechnung wie der Rekord in der Tour und der Merch-Stand.
   const radTage = (fahrten || []).filter(f => f && f.date).map(f => ({ date: f.date }));
-  const serie = serienStand(hist.concat(radTage), today, pausenFenster(config, ymd(today)));
+  // Eine Woche mit drei Physio-Tagen zaehlt wie eine Trainingswoche.
+  const physio = physioWochen(state.physioTage).filter(d => d <= ymd(today)).map(date => ({ date }));
+  const serie = serienStand(hist.concat(radTage, physio), today, pausenFenster(config, ymd(today)));
   const streak = serie.wochen;
   const fortschritt = progressToReference(state, config);
   const workout = state.next;
