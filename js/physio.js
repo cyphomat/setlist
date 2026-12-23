@@ -60,6 +60,16 @@ export function erledigt(logs, id, datum) {
     .flatMap(l => Array.isArray(l.uebungen) ? l.uebungen : []));
 }
 
+/** Ist mit diesem Eintrag die Runde voll, also jede Uebung der Karte heute
+ * dabei? Steht im Log, weil sich die Uebungen mit der Stufe aendern und man
+ * es spaeter nicht mehr nachrechnen koennte. */
+export function rundeVoll(plan, logs, datum, neue) {
+  if (!plan || !plan.uebungen.length) return false;
+  const fertig = erledigt(logs, plan.id, datum);
+  (neue || []).forEach(n => fertig.add(n));
+  return plan.uebungen.every(u => fertig.has(u.name));
+}
+
 /* ---------- Der gefuehrte Ablauf, in derselben Form wie mobkurs.js ---------- */
 
 /** Sekunden je Wiederholung: langsam runter, kurz halten, hoch. */

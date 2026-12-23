@@ -888,7 +888,10 @@ function renderPhysio() {
 }
 
 async function tragePhysioEin(verletzung, uebungen) {
-  const log = { date: P.ymd(new Date()), type: 'physio', verletzung, uebungen, finished: new Date().toISOString() };
+  const heute = P.ymd(new Date());
+  const plan = PH.heuteDran(config, physio).find(p => p.id === verletzung);
+  const log = { date: heute, type: 'physio', verletzung, uebungen,
+    vollstaendig: PH.rundeVoll(plan, geladeneLogs(), heute, uebungen), finished: new Date().toISOString() };
   alleLogs = geladeneLogs().concat([log]);
   S.cacheLogs(alleLogs);
   state = P.applyLog(state, config, log);
