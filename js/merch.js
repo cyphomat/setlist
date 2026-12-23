@@ -68,6 +68,8 @@ const SERIE_STUFEN = [4, 12, 26, 52];
 /** Wochen mit mindestens dreimal Mobility — 1, 4, 12 solcher Wochen. */
 export const GELENKIG_STUFEN = [1, 4, 12];
 export const GELENKIG_TAGE = 3;
+/** Wochen mit drei Physio-Tagen. Belohnt das Dranbleiben, nie Schmerzwert oder Stufe. */
+export const PHYSIO_STUFEN = [1, 4, 12];
 /** Stimmgeraet: Wochen mit mindestens dreimal Waage — 1, 4, 12 solcher Wochen. */
 export const STIMM_STUFEN = [1, 4, 12];
 export const STIMM_TAGE = 3;
@@ -153,7 +155,7 @@ const CHECKS = Object.entries(TESTS).map(([woche, id]) => ({ woche: Number(woche
  * `gruppe` ist die Leiter: an der Wand steht je Gruppe nur der naechste
  * fehlende, damit keine Weste voller leerer Kreise entsteht.
  */
-export function katalog(config = {}, { mitGewicht = false, mitRad = false, mitHoehe = false, mitPlan = false, mitZusammen = false, mitKurs = false, mitPit = false, mitCurls = false, mitKursZusammen = false, mitPitZusammen = false, anlaesse = [], advent = false } = {}) {
+export function katalog(config = {}, { mitGewicht = false, mitRad = false, mitHoehe = false, mitPlan = false, mitZusammen = false, mitKurs = false, mitPit = false, mitCurls = false, mitPhysio = false, mitKursZusammen = false, mitPitZusammen = false, anlaesse = [], advent = false } = {}) {
   const lifts = grund(config.lifts);
   const bar = config.bar || 20;
   const out = [];
@@ -177,6 +179,8 @@ export function katalog(config = {}, { mitGewicht = false, mitRad = false, mitHo
   if (CLUB_LIFTS.every(id => lifts[id])) p('club', 'kraft', 'club', 'merch.p.club', { kg: CLUB_KG });
   p('hangar', 'kraft', 'hangar', 'merch.p.hangar', { n: HANGAR_WDH });
   for (const n of GELENKIG_STUFEN) p(`gelenkig-${n}`, 'kraft', 'gelenkig', 'merch.p.gelenkig', { n, tage: GELENKIG_TAGE });
+  // Wer nie Physio eingetragen hat, bekommt keine leeren Kreise dafuer.
+  if (mitPhysio) for (const n of PHYSIO_STUFEN) p(`physio-${n}`, 'kraft', 'physio', `merch.p.physio-${n}`, { n, tage: WOCHE_AB });
   if (mitGewicht) {
     for (const m of KOERPER_MARKEN) {
       if (!lifts[m.lift]) continue;
@@ -323,6 +327,7 @@ export function aufnaeher(logs = [], config = {}, wellness = [], heute = new Dat
     mitKurs: kl.length > 0,
     mitPit: ml.length > 0,
     mitCurls: cl.length > 0,
+    mitPhysio: logs.some(l => l && l.type === 'physio'),
     mitKursZusammen: kl.length > 0 && zusammen.length > 0,
     mitPitZusammen: ml.length > 0 && zusammen.length > 0
   });
@@ -429,6 +434,9 @@ export function aufnaeher(logs = [], config = {}, wellness = [], heute = new Dat
 
   const gelenkig = gelenkigeWochen(logs);
   for (const n of GELENKIG_STUFEN) if (gelenkig.length >= n) setze(`gelenkig-${n}`, gelenkig[n - 1]);
+
+  const physio = physioWochen(physioTage(logs));
+  for (const n of PHYSIO_STUFEN) if (physio.length >= n) setze(`physio-${n}`, physio[n - 1]);
 
   // Stimmgeraet: belohnt das Messen, nie die Zahl. Gezaehlt wird ab der
   // ersten Einheit, wie bei den Fahrten — sonst hinge es am Abruffenster,
@@ -629,6 +637,7 @@ export const BILDER = [
   'debuet', ...GIG_STUFEN.map(n => `gigs-${n}`), 'jam', 'unplugged', 'maxout', 'zugaben', 'tight', 'roadcrew',
   ...STANDARD_LIFTS.flatMap(id => PLATTEN_STUFEN.map(n => `platten-${id}-${n}`)),
   'club', 'hangar', ...KOERPER_MARKEN.map(m => `koerper-${m.lift}`), ...GELENKIG_STUFEN.map(n => `gelenkig-${n}`),
+  ...PHYSIO_STUFEN.map(n => `physio-${n}`),
   ...KM_STUFEN.map(n => `km-${n}`), 'hoehe', 'century', 'doom', 'openair', ...CROSSOVER_STUFEN.map(n => `crossover-${n}`),
   'comeback', 'rueckweg', 'reunion', ...SERIE_STUFEN.map(n => `serie-${n}`), ...TOUR_STUFEN.map(n => `tour-${n}`),
   ...SOUNDCHECK_STUFEN.map(n => `soundcheck-${n}`), ...STIMM_STUFEN.map(n => `stimm-${n}`),

@@ -123,3 +123,26 @@ export function ablauf(kurs) {
       { art: 'arbeit', sekunden: tl.sek, nr: i + 1, gesamt: n, teil, seite: 0 }];
   }).flat());
 }
+
+/* ---------- Verlauf ---------- */
+
+export const SCHMERZ_MAX = 10;
+export const schmerzOk = v => Number.isInteger(v) && v >= 0 && v <= SCHMERZ_MAX;
+
+/**
+ * Je Tag die Stufe und der selbst angegebene Schmerz zu einer Verletzung,
+ * aelteste zuerst. Bei mehreren Runden am Tag gilt je Feld die letzte Angabe.
+ * Keine Bewertung: was die Zahlen heissen, weiss die App nicht.
+ */
+export function verlauf(logs = [], id) {
+  const tage = new Map();
+  const meine = (logs || []).filter(l => l && l.type === 'physio' && l.verletzung === id && l.date)
+    .sort((a, b) => `${a.date} ${a.finished || ''}`.localeCompare(`${b.date} ${b.finished || ''}`));
+  for (const l of meine) {
+    const tag = tage.get(l.date) || { date: l.date, stufe: null, schmerz: null };
+    if (STUFEN.includes(l.stufe)) tag.stufe = l.stufe;
+    if (schmerzOk(l.schmerz)) tag.schmerz = l.schmerz;
+    tage.set(l.date, tag);
+  }
+  return [...tage.values()].filter(t => t.stufe !== null || t.schmerz !== null);
+}
