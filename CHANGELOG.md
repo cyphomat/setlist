@@ -10,6 +10,10 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-12-23.2
+
+- **Physio zählt:** Eine volle Runde ist ein Physio-Tag, Fuß und Rücken am selben Tag zählen einmal. Drei davon füllen einen Wochenplatz (höchstens einen, der Regler geht damit bis 10, die 11 bleibt sauberem Training) und halten Serie und Rang. In der Monats-Tour bekommen Verletzungstage ein eigenes Physio-Ziel. Gewichte, Tonnage, Bestwerte und Deload bleiben unberührt.
+
 ## 2026-12-23.1
 
 - **Physio:** Zu jedem Eintrag im Injury Report lassen sich eigene Übungen in drei Stufen hinterlegen. Solange er aktiv ist, stehen sie auf Heute zum Abhaken oder als geführter Ablauf mit Uhr. Zählt nicht als Training. Gespeichert in `physio.json`, Teil der Sicherung.

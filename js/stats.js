@@ -2,6 +2,7 @@
 // das man nicht schon beim Training wusste.
 
 import { wocheInPause } from './verletzung.js';
+import { physioTage, physioWochen } from './physio.js';
 
 import { tonnage as kursTonnage } from './kurs.js';
 import { tonnage as moshTonnage } from './moshpit.js';
@@ -991,7 +992,7 @@ export function wochenSerie(daten = [], fenster = []) {
  */
 export function laengsteSerie(logs = [], fahrten = [], fenster = []) {
   const daten = logs.filter(istTraining).map(l => l.date)
-    .concat(fahrten.map(f => f.date));
+    .concat(fahrten.map(f => f.date), physioWochen(physioTage(logs)));
   return wochenSerie(daten, fenster).reduce((m, w) => Math.max(m, w.laufend), 0);
 }
 

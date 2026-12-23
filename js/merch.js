@@ -16,6 +16,7 @@
 import { applyLog, initialState, ymd } from './program.js';
 import { tonnage, gewichtsReihe, wochenSerie, intensitaetsAbgleich } from './stats.js';
 import { pausenFenster } from './verletzung.js';
+import { physioTage, physioWochen, WOCHE_AB } from './physio.js';
 import { HILFS, bereinige } from './hilfs.js';
 import { serienMarken } from './soundcheck.js';
 import * as ZU from './zusammen.js';
@@ -440,9 +441,10 @@ export function aufnaeher(logs = [], config = {}, wellness = [], heute = new Dat
 
   // Serien: dieselbe Rechnung wie der Rekord in der Tour, mit Verletzungspause.
   const fenster = pausenFenster(config, ymd(heute));
-  for (const w of wochenSerie(tage, fenster)) {
+  const serienTage = [...new Set(tage.concat(physioWochen(physioTage(logs))))].sort();
+  for (const w of wochenSerie(serienTage, fenster)) {
     for (const n of SERIE_STUFEN) {
-      if (w.laufend >= n && w.trainiert) setze(`serie-${n}`, tage.find(t => t >= w.montag));
+      if (w.laufend >= n && w.trainiert) setze(`serie-${n}`, serienTage.find(t => t >= w.montag));
     }
   }
 
@@ -672,7 +674,7 @@ const montagKey = datum => {
 export function rang(logs = [], fahrten = []) {
   // Je Rang der Tag, an dem er freigespielt wurde: der Gig, mit dem die
   // Zahl der Wochen die Schwelle erreichte. Die Garage gibt es ab dem ersten.
-  const tage = [...new Set(logs.filter(istGig).map(l => l.date).concat(mitDatum(fahrten).map(f => f.date)))].sort();
+  const tage = [...new Set(logs.filter(istGig).map(l => l.date).concat(mitDatum(fahrten).map(f => f.date), physioWochen(physioTage(logs))))].sort();
   const gezaehlt = new Set();
   const freigespielt = RAENGE.map(() => null);
   for (const d of tage) {
@@ -843,7 +845,7 @@ export function jahresBilanz(logs = [], config = {}, jahr, { heute = new Date(),
     wochen: new Set(tage.map(montagKey)).size,
     tonnen: Math.round(gigs.reduce((s, l) => s + tonnage(l), 0) / 100) / 10,
     km: Math.round(rad.reduce((s, f) => s + (f.km || 0), 0)),
-    serie: wochenSerie(tage, fenster).reduce((m, w) => Math.max(m, w.laufend), 0),
+    serie: wochenSerie(tage.concat(physioWochen(physioTage(logs)).filter(d => d.startsWith(String(jahr)))), fenster).reduce((m, w) => Math.max(m, w.laufend), 0),
     lifts,
     aufnaeher: liste.filter(a => a.verdient && a.verdient.slice(0, 4) === String(jahr)).length
   };
@@ -898,10 +900,15 @@ export function wochenEinheiten(logs = [], heute = new Date(), history = [], fah
     else if (e.art === 'rad') { da.minutes += e.minutes || 0; da.km = Math.round((da.km + (e.km || 0)) * 10) / 10; }
     dazu.set(e.date, liste);
   }
-  return [...jeTag.values()].sort((a, b) => a.date.localeCompare(b.date)).map(e => {
+  const einheiten = [...jeTag.values()].sort((a, b) => a.date.localeCompare(b.date)).map(e => {
     const d = dazu.get(e.date);
     return d ? { ...e, dazu: [...d.values()].sort((a, b) => REGLER_ARTEN.indexOf(a.art) - REGLER_ARTEN.indexOf(b.art)) } : e;
   });
+  // Drei Physio-Tage sind eine eigene Einheit, neben allem, was an den Tagen sonst war. Hoechstens eine je Woche.
+  const erreicht = physioWochen(physioTage(logs).filter(inWoche))[0];
+  return erreicht
+    ? [...einheiten, { date: erreicht, art: 'physio' }].sort((a, b) => a.date.localeCompare(b.date))
+    : einheiten;
 }
 
 /**
@@ -931,11 +938,14 @@ export function verstaerker(logs = [], config = {}, heute = new Date(), history 
   // Gefuehl, nicht einen Fehlversuch. Eine abgeschlossene Kurs-Einheit ist sauber.
   const kursTage = logs.filter(l => l && typ(l) === 'kurs' && inWoche(l.date)).map(l => l.date)
     .concat(history.filter(h => h && h.type === 'kurs' && inWoche(h.date)).map(h => h.date));
-  const erledigt = Math.min(wochenEinheiten(logs, heute, history, fahrten).length, geplant);
+  const einheiten = wochenEinheiten(logs, heute, history, fahrten);
+  const erledigt = Math.min(einheiten.length, geplant);
+  // Physio fuellt bis 10. Die Elf gibt es nur, wenn der Plan auch ohne sie voll ist.
+  const trainiert = einheiten.filter(e => e.art !== 'physio').length;
   const belegt = new Set(diese.map(l => l.date));
   const sauber = (diese.length > 0 || kursTage.length > 0) && ausHistorie.every(d => belegt.has(d)) &&
     diese.every(l => l.lifts.length && l.lifts.every(e => e.success));
-  const stufe = erledigt >= geplant ? (sauber ? 11 : 10) : Math.round((10 * erledigt) / geplant);
+  const stufe = erledigt >= geplant ? (sauber && trainiert >= geplant ? 11 : 10) : Math.round((10 * erledigt) / geplant);
   return { stufe, erledigt, geplant, sauber };
 }
 
@@ -952,13 +962,18 @@ export function wochenStand(logs = [], config = {}, heute = new Date(), history 
   if (!soll) return null;
   const tag = ymd(heute), montag = montagKey(tag);
   const einheiten = wochenEinheiten(logs, heute, history, fahrten);
-  const plaetze = einheiten.slice(0, soll), extras = einheiten.slice(soll);
+  // Ist der Plan ohne Physio schon voll, steht Physio hinten als Extra.
+  const ohne = einheiten.filter(e => e.art !== 'physio');
+  const reihe = ohne.length >= soll ? ohne.concat(einheiten.filter(e => e.art === 'physio')) : einheiten;
+  const plaetze = reihe.slice(0, soll), extras = reihe.slice(soll);
   const offen = soll - plaetze.length;
   const sonntag = new Date(montag + 'T12:00:00'); sonntag.setDate(sonntag.getDate() + 6);
   const bisSonntag = Math.round((sonntag - new Date(tag + 'T12:00:00')) / 864e5) + 1;
-  const heuteFrei = !einheiten.some(e => e.date === tag);
+  const heuteFrei = !ohne.some(e => e.date === tag);
   const tageUebrig = bisSonntag - (heuteFrei ? 0 : 1);
-  return { soll, plaetze, extras, offen, tageUebrig, heuteFrei, knapp: offen > 0 && tageUebrig <= offen };
+  const physio = physioTage(logs).filter(d => montagKey(d) === montag && d <= tag).length;
+  return { soll, plaetze, extras, offen, tageUebrig, heuteFrei, knapp: offen > 0 && tageUebrig <= offen,
+    physio: physio && physio < WOCHE_AB ? physio : 0 };
 }
 
 /* ============================ Monats-Tour ============================
@@ -1019,14 +1034,37 @@ export function monatsTour(logs = [], config = {}, monat, { fahrten = [], heute 
   const sauber = kraft.filter(l => typ(l) === 'kurs' || (istKraft(l) && l.lifts.length && l.lifts.every(e => e.success))).map(l => l.date);
   ziele.push(ziel('sauber', einmal(sauber), Math.ceil(sollKraft / 2)));
 
-  // Ein Monat ganz in der Pause hat keinen Gegner: nichts zu besiegen, nichts verloren.
-  const pause = sollKraft === 0;
+  const physio = physioZiel(logs, config, monat, tage.filter(d => d >= start), heute);
+  if (physio) {
+    // Ganz verletzt: statt leerer Ziele zaehlt nur die Physio.
+    if (!sollKraft) ziele.length = 0;
+    ziele.push(ziel('physio', physio.daten, physio.soll));
+  }
+
+  // Ein Monat ganz in der Pause ohne Physio-Ziel hat keinen Gegner: nichts zu besiegen, nichts verloren.
+  const pause = sollKraft === 0 && !physio;
   const komplett = !pause && ziele.every(z => z.ok);
   return {
     monat, ziele, pause, komplett,
     besiegtAm: komplett ? ziele.map(z => z.am).filter(Boolean).sort().pop() || null : null,
     laufend: monat === ymd(heute).slice(0, 7)
   };
+}
+
+/**
+ * Das Physio-Ziel der Verletzungstage eines Monats: drei Physio-Tage je sieben.
+ * Erst ab dem ersten Physio-Log, damit fruehere Monate bleiben, wie sie waren.
+ * Eine laufende Verletzung rechnet bis Monatsende, damit das Soll nicht waechst.
+ */
+function physioZiel(logs, config, monat, tage, heute) {
+  const erstes = logs.filter(l => l && l.type === 'physio' && l.date).map(l => l.date).sort()[0];
+  if (!erstes || monat < erstes.slice(0, 7) || !tage.length) return null;
+  const fenster = pausenFenster(config, monat === ymd(heute).slice(0, 7) ? tage[tage.length - 1] : ymd(heute));
+  const verletzt = tage.filter(d => d >= erstes && fenster.some(f => f.von <= d && f.bis >= d));
+  const soll = Math.round(WOCHE_AB * verletzt.length / 7);
+  if (!soll) return null;
+  const imFenster = new Set(verletzt);
+  return { soll, daten: physioTage(logs).filter(d => imFenster.has(d)) };
 }
 
 /** Alle Monate seit der ersten Einheit, der juengste zuerst. */

@@ -381,7 +381,7 @@ function renderConnections() {
 function renderHome() {
   renderOrtKnopf();
   renderFortsetzen();
-  const d = C.directive(state, config, new Date(), letzterLog, stimme, erholung, radFuerMerch());
+  const d = C.directive(mitPhysio(), config, new Date(), letzterLog, stimme, erholung, radFuerMerch());
 
   const gewaehlt = workoutOverride || state.next;
   const plan = P.planWorkout(state, config, gewaehlt);
@@ -551,7 +551,7 @@ function renderWeek() {
 
   const tagName = datum => t('tag.' + new Date(datum + 'T12:00:00').getDay());
   const artName = e => e.art === 'strength' ? (e.workout ? `Workout ${e.workout}` : t('merch.art.kraft'))
-    : t({ kurs: 'ku.titel', moshpit: 'home.mosh', wod: 'home.jam', unplugged: 'home.unplugged', maxout: 'merch.art.maxout', rad: 'merch.art.rad' }[e.art]);
+    : t({ kurs: 'ku.titel', moshpit: 'home.mosh', wod: 'home.jam', unplugged: 'home.unplugged', maxout: 'merch.art.maxout', rad: 'merch.art.rad', physio: 'wk.physio' }[e.art]);
   const feinheit = e => e.art === 'rad' && (e.minutes || e.km)
     ? `<span class="ride-done">${escHtml(e.minutes)} MIN · ${escHtml(e.km)} KM</span>` : '';
   // Was am selben Tag noch war (z. B. eine Fahrt neben dem Kurs): zaehlt nicht mit, wird aber genannt.
@@ -599,7 +599,8 @@ function renderWeek() {
         <div class="kv"><span class="k">${t('home.achtung')}</span><span class="v">${info.achtung}</span></div></div></details>`
       : `<div class="tag tipp">${inhalt}</div>`;
   });
-  $('week').innerHTML = kopf + plaetze.join('') + extras.join('') + tipps.join('');
+  const physio = w.physio ? `<p class="fine">${escHtml(t('wk.physioStand', { n: w.physio }))}</p>` : '';
+  $('week').innerHTML = kopf + plaetze.join('') + extras.join('') + physio + tipps.join('');
   // Die kurze Einheit steht schon auf Home: derselbe Start, nur naeher dran.
   if ($('wk-unplugged')) $('wk-unplugged').onclick = () => $('go-unplugged').click();
 }
@@ -851,6 +852,9 @@ async function commitMobility(log) {
   return path;
 }
 
+/** Der Zustand samt der Physio-Tage aus den geladenen Logs: state.json kann aelter sein. */
+const mitPhysio = () => ({ ...state, physioTage: PH.physioTage(geladeneLogs(), state.physioTage) });
+
 /** Physio: wie Mobility eine eigene kleine Datei ohne Zustand. */
 async function commitPhysio(log) {
   let path = `${S.LOG_DIR}/${log.date}-physio.json`;
@@ -892,13 +896,31 @@ async function tragePhysioEin(verletzung, uebungen) {
   const plan = PH.heuteDran(config, physio).find(p => p.id === verletzung);
   const log = { date: heute, type: 'physio', verletzung, uebungen,
     vollstaendig: PH.rundeVoll(plan, geladeneLogs(), heute, uebungen), finished: new Date().toISOString() };
-  alleLogs = geladeneLogs().concat([log]);
+  const vorher = geladeneLogs();
+  alleLogs = vorher.concat([log]);
   S.cacheLogs(alleLogs);
   state = P.applyLog(state, config, log);
   S.cache({ state });
-  renderPhysio();
-  try { await commit(log); banner(t('physio.erledigt'), 'ok'); }
+  renderHome();
+  const neuerPlatz = feierePhysio(vorher, alleLogs, heute);
+  try { await commit(log); if (!neuerPlatz) banner(t('physio.erledigt'), 'ok'); }
   catch { S.queue(log); banner(t('msg.keinNetz'), '', 6000); }
+}
+
+/** Schliesst diese Runde einen Rang, die Tour oder einen Wochenplatz ab, wird es angesagt. */
+function feierePhysio(vorher, nachher, heute) {
+  const monat = heute.slice(0, 7), fahrten = radFuerMerch(vorher);
+  const rang = M.rang(nachher, fahrten);
+  const boss = M.neueBosse(vorher, nachher, config, monat, { fahrtenVorher: fahrten, fahrtenNachher: fahrten });
+  const platz = l => M.wochenEinheiten(l, new Date(), state.history || [], fahrten).some(e => e.art === 'physio');
+  const a = ANS.ansage({
+    rang: rang.stufe > M.rang(vorher, fahrten).stufe ? t(`merch.r.${rang.id}`) : null,
+    tour: boss.tour ? bossName(monat) : null, aufnaeher: []
+  });
+  if (a && ANS.istAn()) zeigeAnsage(a);
+  const neu = !platz(vorher) && platz(nachher);
+  if (neu) banner(t('physio.platz'), 'ok', 5000);
+  return neu;
 }
 
 /** Abend-Check-in: wie Mobility eine eigene kleine Datei ohne Zustand. Jede
@@ -1252,7 +1274,7 @@ function setzeJamFort(d) {
 
 function startSession() {
   const plan = P.planWorkout(state, config, workoutOverride || state.next);
-  const d = C.directive(state, config, new Date(), letzterLog, stimme, erholung, radFuerMerch());
+  const d = C.directive(mitPhysio(), config, new Date(), letzterLog, stimme, erholung, radFuerMerch());
   session = {
     date: P.ymd(new Date()), started: new Date().toISOString(),
     workout: plan.workout,
@@ -2211,7 +2233,7 @@ async function flushQueue() {
 }
 
 function renderDone(before, log) {
-  const d = C.directive(state, config, new Date(), log, stimme, erholung, radFuerMerch());
+  const d = C.directive(mitPhysio(), config, new Date(), log, stimme, erholung, radFuerMerch());
   // Erst der Erfolg, dann der Bericht. Eine Tabelle mit Pfeilen sagt, was
   // passiert ist; sie sagt nicht, dass du gerade etwas geschafft hast.
   const wins = C.erfolge(before, state, config, log, alleLogs.concat([log]), new Date(), zusammen);
