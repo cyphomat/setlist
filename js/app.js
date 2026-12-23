@@ -4,6 +4,7 @@ import * as ICU from './intervals.js';
 import * as C from './coach.js';
 import { LIFT_INFO, WARMUP, SKILL, MOBILITY, FINISHER, RIDE_INFO, QUELLEN } from './content.js';
 import * as VL from './verletzung.js';
+import * as PH from './physio.js';
 import * as WOD from './wod.js';
 import * as ST from './stats.js';
 import * as B from './bibliothek.js';
@@ -90,6 +91,8 @@ let erholung = null;            // HRV/Schlaf aus intervals.icu, gegen die eigen
 let alleFahrten = [];           // Radfahrten der letzten 90 Tage
 let stoerung = null;            // Interferenz Rad -> Eisen
 let stimme = null;              // deine eigenen Zeilen aus stimme.json
+let physio = null;              // deine Physio-Uebungen aus physio.json
+let mkPhysio = null;            // id der Verletzung, wenn der gefuehrte Ablauf Physio ist
 let gewichtsPunkte = [];        // Rohwerte fuer die Gewichtskurve
 let wkgPunkte = [];             // Watt pro Kilogramm, aus eFTP und Gewicht
 let gewichtsReihe = [];         // geglaetteter Gewichtsverlauf
@@ -143,10 +146,11 @@ function banner(msg, kind = '', ms = 3500) {
 
 async function load() {
   try {
-    const [c, st, sti, bib] = await Promise.all([
-      S.readFile('config.json'), S.readFile('state.json'), S.readFile('stimme.json'), S.readFile('bibliothek.json')
+    const [c, st, sti, bib, phy] = await Promise.all([
+      S.readFile('config.json'), S.readFile('state.json'), S.readFile('stimme.json'), S.readFile('bibliothek.json'), S.readFile(PH.DATEI)
     ]);
     stimme = sti ? sti.data : null;
+    physio = phy ? phy.data : null;
     // Kein Programm im Repo? Dann ist das kein Fehler, sondern der Anfang.
     if (!c) { zeigeEinrichten(); return; }
     config = c.data;
@@ -158,7 +162,7 @@ async function load() {
     // — im schlimmsten Fall leer, weil er aus gar keiner Konfiguration kam.
     // Er wird verworfen statt weitergeschleppt.
     gymEntwurf = null; gymGeaendert = false;
-    S.cache({ config, state, stimme, bibliothek });
+    S.cache({ config, state, stimme, bibliothek, physio });
     S.repoOeffentlich().then(oeff => {
       repoOeffentlich = oeff;
       // Kurz im Banner — die ganze Erklaerung samt Weg zur Einstellung
@@ -171,6 +175,7 @@ async function load() {
     if (c.config) {
       config = c.config; state = c.state; stimme = c.stimme || null; stateSha = null;
       bibliothek = c.bibliothek || {};
+      physio = c.physio || null;
       datenQuelle = 'cache';
       gymEntwurf = null; gymGeaendert = false;
       banner(t('msg.offline'), '', 4000);
@@ -389,6 +394,7 @@ function renderHome() {
   renderDropKarte();
   renderAdventKarte();
   renderCheckin();
+  renderPhysio();
   $('start').onclick = startMitPausenCheck;
   renderInstrumente();
   $('zitat').innerHTML = `${meilensteinKarte()}${zitatHtml(d)}`;
@@ -843,6 +849,53 @@ async function commitMobility(log) {
   while (await S.readFile(path)) path = `${S.LOG_DIR}/${log.date}-mobility-${n++}.json`;
   await S.writeFile(path, log, `Mobility am ${log.date}`);
   return path;
+}
+
+/** Physio: wie Mobility eine eigene kleine Datei ohne Zustand. */
+async function commitPhysio(log) {
+  let path = `${S.LOG_DIR}/${log.date}-physio.json`;
+  let n = 2;
+  while (await S.readFile(path)) path = `${S.LOG_DIR}/${log.date}-physio-${n++}.json`;
+  await S.writeFile(path, log, `Physio am ${log.date}`);
+  return path;
+}
+
+/** Die Physio-Karte auf Heute: nur bei aktiver Verletzung mit eigenen Uebungen. */
+function renderPhysio() {
+  const box = $('physio');
+  if (!box) return;
+  const heute = P.ymd(new Date());
+  const dran = config ? PH.heuteDran(config, physio) : [];
+  box.innerHTML = dran.map(p => {
+    const fertig = PH.erledigt(geladeneLogs(), p.id, heute);
+    const alles = p.uebungen.every(u => fertig.has(u.name));
+    return `<details class="info physio" data-id="${escHtml(p.id)}">
+      <summary>${escHtml(t('physio.karte', { was: p.was, n: p.stufe }))}${alles ? ' ✓' : ''}</summary>
+      <div class="body">${p.uebungen.map(u => `<label class="zugabe-check"><input type="checkbox" value="${escHtml(u.name)}"${fertig.has(u.name) ? ' checked disabled' : ''}>
+        ${escHtml([u.name, u.dosis, u.takt].filter(Boolean).join(' · '))}</label>`).join('')}
+      <button type="button" class="btn small physio-los">${escHtml(t('physio.los'))}</button>
+      ${alles ? '' : `<button type="button" class="btn ghost small physio-ab">${escHtml(t('physio.eintragen'))}</button>`}</div>
+    </details>`;
+  }).join('');
+  box.querySelectorAll('.physio').forEach(el => {
+    el.querySelector('.physio-los').onclick = () => startePhysio(el.dataset.id);
+    const knopf = el.querySelector('.physio-ab');
+    if (knopf) knopf.onclick = () => {
+      const uebungen = [...el.querySelectorAll('input:checked:not(:disabled)')].map(i => i.value);
+      if (uebungen.length) { knopf.disabled = true; tragePhysioEin(el.dataset.id, uebungen); }
+    };
+  });
+}
+
+async function tragePhysioEin(verletzung, uebungen) {
+  const log = { date: P.ymd(new Date()), type: 'physio', verletzung, uebungen, finished: new Date().toISOString() };
+  alleLogs = geladeneLogs().concat([log]);
+  S.cacheLogs(alleLogs);
+  state = P.applyLog(state, config, log);
+  S.cache({ state });
+  renderPhysio();
+  try { await commit(log); banner(t('physio.erledigt'), 'ok'); }
+  catch { S.queue(log); banner(t('msg.keinNetz'), '', 6000); }
 }
 
 /** Abend-Check-in: wie Mobility eine eigene kleine Datei ohne Zustand. Jede
@@ -2131,6 +2184,7 @@ async function finishSession() {
 async function commit(log) {
   if (log.type === 'anpassung') return commitAnpassung(log);
   if (log.type === 'mobility') return commitMobility(log);
+  if (log.type === 'physio') return commitPhysio(log);
   if (log.type === 'checkin') return commitCheckin(log);
   if (log.type === 'talent') return commitTalent(log);
   if (log.type === 'soundcheck') return commitSoundcheck(log);
@@ -2819,6 +2873,27 @@ function starteMobKurs(seed = 0) {
   mkStopp();
   mkDatum = P.ymd(new Date());
   mkKurs = MK.baueKurs({ uebungen: VL.ohneGesperrte(MOBILITY, config), datum: mkDatum, seed: mkSeed });
+  mkModus(null);
+  $('mk-plan').hidden = false;
+  $('mk-lauf').hidden = true;
+  renderMobKurs();
+  show('mobkurs');
+}
+
+/** Dieselbe Buehne fuer Mobility und Physio. */
+function mkModus(id) {
+  mkPhysio = id;
+  $('mk-titel').textContent = t(id ? 'hist.physio' : 'mk.titel');
+  $('mk-lead').textContent = t(id ? 'physio.lead' : 'mk.lead');
+  $('mk-reroll').hidden = $('mk-bib').hidden = !!id;
+}
+
+function startePhysio(id) {
+  const p = PH.heuteDran(config, physio).find(x => x.id === id);
+  if (!p) return;
+  mkStopp();
+  mkKurs = PH.baueKurs(p.uebungen);
+  mkModus(id);
   $('mk-plan').hidden = false;
   $('mk-lauf').hidden = true;
   renderMobKurs();
@@ -2838,13 +2913,13 @@ function renderMobKurs() {
         <p class="tagline"><b>${escHtml(tl.cue)}</b></p>
         <p>${escHtml(tl.warum)}</p>
         <div class="kv"><span class="k">${escHtml(t('mk.dauer'))}</span>
-          <span class="v">${escHtml(`${tl.sek} s${tl.seiten ? ' ' + t('mk.jeSeite') : ''}`)}</span></div>
+          <span class="v">${escHtml(mkPhysio ? tl.dosis : `${tl.sek} s${tl.seiten ? ' ' + t('mk.jeSeite') : ''}`)}</span></div>
       </div>
     </details>`).join('');
 }
 
 function mkStart() {
-  mkAblauf = MK.ablauf(mkKurs);
+  mkAblauf = (mkPhysio ? PH : MK).ablauf(mkKurs);
   mkIndex = 0;
   mkPausiert = false;
   $('mk-pause').textContent = t('up.pausieren');
@@ -2858,12 +2933,12 @@ function mkZeigeAbschnitt() {
   const a = mkAblauf[mkIndex];
   if (!a) return mkFertig();
   mkRest = a.sekunden;
-  sichereMobkurs();
+  if (!mkPhysio) sichereMobkurs();
   const arbeit = a.art === 'arbeit';
   // In der Pause steht schon, was als Naechstes kommt — man legt sich hin, bevor die Uhr laeuft.
   const tl = arbeit ? a.teil : a.naechster.teil;
   const seite = arbeit ? a.seite : a.naechster.seite;
-  const seiteText = seite ? t(seite === 1 ? 'ku.links' : 'ku.rechts') : '';
+  const seiteText = tl.satz ? t('physio.satz', { n: tl.satz, gesamt: tl.saetze }) : seite ? t(seite === 1 ? 'ku.links' : 'ku.rechts') : '';
   $('mk-buehne').classList.toggle('pause', !arbeit);
   $('mk-runde').textContent = t('mk.nr', { n: a.nr, gesamt: a.gesamt });
   $('mk-was').textContent = arbeit ? tl.name : t('up.pause.jetzt');
@@ -2894,9 +2969,16 @@ const mkStopp = () => { clearInterval(mkTimer); mkTimer = null; mkPausiert = fal
 
 async function mkFertig() {
   mkStopp();
-  ZW.loescheArt('mobkurs');
+  if (!mkPhysio) ZW.loescheArt('mobkurs');
   $('mk-lauf').hidden = true;
   $('mk-plan').hidden = false;
+  if (mkPhysio) {
+    const id = mkPhysio, namen = mkKurs.teile.map(x => x.name);
+    mkKurs = null;
+    show('home');
+    await tragePhysioEin(id, namen);
+    return;
+  }
   const kurs = mkKurs;
   const log = MK.alsLog(kurs, { ymd: P.ymd(new Date()), ort: ortName() });
   const vorherHist = state.history || [];
@@ -2929,7 +3011,7 @@ async function mkFertig() {
 }
 
 $('mk-reroll').onclick = () => starteMobKurs(mkSeed + 1);
-$('mk-back').onclick = () => { mkStopp(); ZW.loescheArt('mobkurs'); show('home'); };
+$('mk-back').onclick = () => { mkStopp(); if (!mkPhysio) ZW.loescheArt('mobkurs'); show('home'); };
 $('mk-start').onclick = mkStart;
 $('mk-bib').onclick = () => { mkStopp(); zeigeBibliothek('Mobility'); };
 $('mk-weiter').onclick = () => { mkIndex++; mkZeigeAbschnitt(); };
@@ -2940,7 +3022,7 @@ $('mk-pause').onclick = () => {
 $('mk-abbruch').onclick = () => {
   if (!confirm(t('up.abbrechenFrage'))) return;
   mkStopp();
-  ZW.loescheArt('mobkurs');
+  if (!mkPhysio) ZW.loescheArt('mobkurs');
   $('mk-lauf').hidden = true;
   $('mk-plan').hidden = false;
 };
@@ -4611,6 +4693,10 @@ function renderListe(logs) {
       return `<div class="hist mobility"><div class="d">${escHtml(l.date)} · ${t('hist.checkin')}</div>
         <div class="l">${escHtml(t(l.ja ? 'ci.ja' : 'ci.nein'))}</div></div>`;
     }
+    if (l.type === 'physio') {
+      return `<div class="hist mobility"><div class="d">${escHtml(l.date)} · ${t('hist.physio')}</div>
+        <div class="l">${escHtml((l.uebungen || []).join(' · '))}</div></div>`;
+    }
     if (l.type === 'mobility') {
       return `<div class="hist mobility"><div class="d">${escHtml(l.date)} · ${t('hist.mobility')}</div>
         <div class="l">${escHtml((Array.isArray(l.uebungen) && l.uebungen.length ? l.uebungen : [l.uebung]).map(mobilityName).join(' · '))}</div></div>`;
@@ -5590,13 +5676,23 @@ $('pers-speichern').onclick = async () => {
     if (!datei) throw new Error(t('msg.configNichtLesbar'));
     // Das Ende einer Verletzung stempelt sich selbst: wer sie auf "ruhend"
     // stellt, soll nicht zusaetzlich ein Datum eintippen muessen.
-    const verletzungen = VL.stempleEnde(VL.baueVerletzungen(injEntwurf || VL.entwurf(config)),
+    const verletzungen = VL.stempleEnde(VL.baueVerletzungen(injEntwurf || physioEntwurf()),
       VL.alle(datei.data), P.ymd(new Date()));
     const neu = PS.setzeCheckin(PS.setzeName(PS.setzeEinstieg(PS.setzeKadenzZiel(VL.setzeInConfig(PS.setzeChecks(
       PS.setzeInConfig(datei.data, { grund: $('pers-grund').value, rekorde }), checks), verletzungen), $('pers-kadenz').value),
       $('pers-einstieg-art').value, $('pers-einstieg-min').value), $('pers-name').value), $('pers-checkin').value);
     await S.writeFile('config.json', neu, 'Persönliches aktualisiert', datei.sha);
     config = neu;
+
+    // Ids erst nach baueVerletzungen: leere Eintraege fallen dort genauso heraus.
+    const entwurf = (injEntwurf || physioEntwurf()).filter(v => String(v.was || '').trim());
+    const neuePhysio = PH.bauePlaene(entwurf.map((v, i) => ({ id: verletzungen[i].id, stufe: v.stufe, text: v.physio })));
+    const altePhysio = await S.readFile(PH.DATEI);
+    const hatPlan = Object.keys(neuePhysio.plaene).length > 0;
+    if ((altePhysio || hatPlan) && JSON.stringify(neuePhysio) !== JSON.stringify(altePhysio && altePhysio.data)) {
+      await S.writeFile(PH.DATEI, neuePhysio, 'Physio aktualisiert', altePhysio ? altePhysio.sha : undefined);
+    }
+    physio = neuePhysio;
 
     const vorher = await S.readFile('stimme.json');
     const neueStimme = PS.baueStimme($('pers-zeilen').value, vorher ? vorher.data : null);
@@ -5609,7 +5705,7 @@ $('pers-speichern').onclick = async () => {
       stimme = neueStimme;
     }
 
-    S.cache({ config, stimme });
+    S.cache({ config, stimme, physio });
     injEntwurf = null;          // die gespeicherten Ids uebernehmen
     renderPersoenlich();
     renderHome();
@@ -5640,10 +5736,18 @@ function sperrbar() {
   ].filter(g => g.eintraege.length);
 }
 
+/** Der Entwurf des Injury Report samt Physio-Text je Eintrag. */
+function physioEntwurf() {
+  return VL.entwurf(config).map(v => {
+    const p = physio && physio.plaene && physio.plaene[v.id];
+    return { ...v, physio: PH.alsText(p && p.uebungen), stufe: (p && p.stufe) || 1 };
+  });
+}
+
 function renderVerletzungen() {
   const box = $('pers-verletzungen');
   if (!box || !config) return;
-  if (!injEntwurf) injEntwurf = VL.entwurf(config);
+  if (!injEntwurf) injEntwurf = physioEntwurf();
 
   const lifts = Object.keys(config.lifts || {});
 
@@ -5674,6 +5778,14 @@ function renderVerletzungen() {
                   placeholder="${escHtml(t('inj.behandlung.ph'))}">${escHtml(v.behandlung)}</textarea></label>
       <p class="fine">${escHtml(t('inj.behandlung.hinweis'))}</p>
 
+      <label><span>${escHtml(t('physio.uebungen'))}</span>
+        <textarea class="inj-physio" rows="4"
+                  placeholder="${escHtml(t('physio.ph'))}">${escHtml(v.physio || '')}</textarea></label>
+      <p class="fine">${escHtml(t('physio.hinweis'))}</p>
+      <label><span>${escHtml(t('physio.stufe'))}</span>
+        <select class="inj-stufe">${PH.STUFEN.map(n =>
+          `<option value="${n}"${n === Number(v.stufe) ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+
       <details class="inj-sperre">
         <summary>${escHtml(t('inj.sperrt', { n: v.sperrt.length }))}</summary>
         <p class="fine">${escHtml(t('inj.sperrt.hinweis'))}</p>
@@ -5703,10 +5815,13 @@ function renderVerletzungen() {
         seit: el.querySelector('.inj-seit').value,
         // Das Ende gibt es nur ohne "aktiv" — sonst bleibt der Entwurf, wie er ist.
         ...(el.querySelector('.inj-bis') ? { bis: el.querySelector('.inj-bis').value } : {}),
-        behandlung: el.querySelector('.inj-behandlung').value
+        behandlung: el.querySelector('.inj-behandlung').value,
+        physio: el.querySelector('.inj-physio').value,
+        stufe: el.querySelector('.inj-stufe').value
       };
     };
     el.querySelectorAll('input, textarea').forEach(f => { f.oninput = lies; });
+    el.querySelector('.inj-stufe').onchange = lies;
     // Art und Status entscheiden, welche Auswahl erlaubt ist — deshalb
     // neu zeichnen statt nur mitschreiben.
     el.querySelector('.inj-art').onchange = () => { lies(); renderVerletzungen(); };
@@ -5734,9 +5849,9 @@ function renderVerletzungen() {
 }
 
 $('inj-neu').onclick = () => {
-  if (!injEntwurf) injEntwurf = VL.entwurf(config);
+  if (!injEntwurf) injEntwurf = physioEntwurf();
   injEntwurf.push({ id: '', was: '', art: 'wiederkehrend', status: 'aktiv',
-                    seit: P.ymd(new Date()), behandlung: '', sperrt: [] });
+                    seit: P.ymd(new Date()), behandlung: '', sperrt: [], physio: '', stufe: 1 });
   renderVerletzungen();
 };
 

@@ -94,7 +94,7 @@ export function directive(state, config, today = new Date(), letzterLog = null, 
   const hist = state.history || [];
   // Mobility ist kein Training: zehn Minuten Dehnen beenden keine Pause.
   // Ein Abend-Check-in erst recht nicht.
-  const ohneMobility = hist.filter(h => h.type !== 'mobility' && h.type !== 'checkin');
+  const ohneMobility = hist.filter(h => h.type !== 'mobility' && h.type !== 'checkin' && h.type !== 'physio');
   const letzte = ohneMobility.length ? ohneMobility[ohneMobility.length - 1].date : null;
   const tage = daysSince(letzte, today);
   // Eine Woche nur auf dem Rad haelt die Serie genauso wie eine im Studio —

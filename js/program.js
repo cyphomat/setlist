@@ -51,7 +51,7 @@ export const untergrenze = (config, def) =>
  * Nein auf seine eigene Frage. Nichts davon haelt eine Serie am Leben oder
  * zaehlt als Einheit.
  */
-export const KEIN_TRAINING = ['anpassung', 'mobility', 'checkin', 'talent'];
+export const KEIN_TRAINING = ['anpassung', 'mobility', 'checkin', 'talent', 'physio'];
 export const istTraining = l => !!(l && l.date && !KEIN_TRAINING.includes(l.type));
 
 /** Startzustand allein aus der Programmdefinition. */
@@ -222,6 +222,7 @@ export function applyLog(state, config, log) {
   if (log.type && log.type !== 'strength') {
     next.updated = new Date().toISOString();
     const eintrag = log.type === 'mobility' ? { date: log.date, type: 'mobility', uebung: log.uebung || '' }
+      : log.type === 'physio' ? { date: log.date, type: 'physio' }
       : log.type === 'checkin' ? { date: log.date, type: 'checkin', ja: !!log.ja }
       : { date: log.date, type: log.type, label: log.label || 'WOD', ...(log.type === 'kurs' ? { kurs: log.kurs || 'kettlebell', woche: log.woche, tag: log.tag, bewertung: log.bewertung } : {}) };
     next.history = [...(next.history || []), eintrag].slice(-100);
