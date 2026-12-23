@@ -10,6 +10,11 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-12-23.3
+
+- **Physio-Verlauf.** Nach einer Runde fragt die Karte freiwillig nach dem Schmerz (0 bis 10). Auf der Tour steht je Verletzung der Verlauf: oben Schmerz, unten die Stufe. Die Historie zeigt beides mit an.
+- **Drei Aufnäher** für 1, 4 und 12 Wochen mit drei Physio-Tagen: Gaffa, Neu bundiert, Unkaputtbar. Belohnt wird das Dranbleiben, nie ein Schmerzwert oder eine Stufe.
+
 ## 2026-12-23.2
 
 - **Physio zählt:** Eine volle Runde ist ein Physio-Tag, Fuß und Rücken am selben Tag zählen einmal. Drei davon füllen einen Wochenplatz (höchstens einen, der Regler geht damit bis 10, die 11 bleibt sauberem Training) und halten Serie und Rang. In der Monats-Tour bekommen Verletzungstage ein eigenes Physio-Ziel. Gewichte, Tonnage, Bestwerte und Deload bleiben unberührt.

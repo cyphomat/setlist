@@ -55,4 +55,23 @@ const ganz = { ...config, injuries: [{ id: 'a', was: 'Fuss', art: 'akut', status
 const krank = M.monatsTour([kraft('2026-08-03'), ...logs.slice(1)], ganz, '2026-09', { heute: ende });
 eq('ganz verletzt: nur das Physio-Ziel', [krank.pause, krank.ziele.map(z => z.id)], [false, ['physio']]);
 
+
+/* Verlauf: Stufe und Schmerz je Tag */
+const v = PH.verlauf([ph('2026-09-21'), ph('2026-09-22', { stufe: 1, schmerz: 6, finished: '1' }),
+  ph('2026-09-22', { stufe: 2, finished: '2' }), ph('2026-09-23', { stufe: 2, schmerz: 0 }), ph('2026-09-24', { verletzung: 'b', schmerz: 9 }),
+  ph('2026-09-25', { schmerz: 11 })], 'a');
+eq('Verlauf: je Tag die letzte Angabe, alte Logs ohne Werte fehlen', v,
+  [{ date: '2026-09-22', stufe: 2, schmerz: 6 }, { date: '2026-09-23', stufe: 2, schmerz: 0 }]);
+
+/* Aufnaeher nach Physio-Wochen */
+const wochen = n => Array.from({ length: n }, (_, w) => [0, 1, 2].map(d =>
+  ph(new Date(Date.UTC(2026, 0, 5 + 7 * w + d)).toISOString().slice(0, 10)))).flat();
+const verdient = logs => M.aufnaeher(logs, { ...config, lifts: {} }, [], heute).filter(a => a.id.startsWith('physio-') && a.verdient).map(a => a.id);
+eq('ohne Physio-Log keine leeren Kreise', M.aufnaeher([kraft('2026-09-24')], { ...config, lifts: {} }, [], heute).some(a => a.id.startsWith('physio-')), false);
+eq('zwei Tage: noch nichts', verdient(wochen(1).slice(0, 2)), []);
+eq('eine Woche', verdient(wochen(1)), ['physio-1']);
+eq('vier Wochen', verdient(wochen(4)), ['physio-1', 'physio-4']);
+eq('zwoelf Wochen', verdient(wochen(12)), ['physio-1', 'physio-4', 'physio-12']);
+eq('Schmerz und Stufe aendern nichts', verdient(wochen(1).map(l => ({ ...l, stufe: 3, schmerz: 10 }))), ['physio-1']);
+
 print(`\nGesamt: ${pass} bestanden, ${fail} fehlgeschlagen`);

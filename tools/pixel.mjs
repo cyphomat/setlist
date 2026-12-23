@@ -688,6 +688,38 @@ const EIGENE = {
     'H...........H',
     'HHHHHHHHHHHHH'
   ],
+  gaffa: [                // Physio 1: eine Rolle Gaffatape mit losem Ende
+    '...HHHHH...',
+    '.HHHHHHHHH.',
+    'HHH.....HHH',
+    'HH.......HH',
+    'HH.......HH',
+    'HHH.....HHH',
+    '.HHHHHHHHH.',
+    '...HHHHHAAA',
+    '.........AA'
+  ],
+  buende: [               // Physio 4: Gitarrenhals mit neuen Buenden, daneben der Schraubenschluessel
+    'HHHHH...A.A',
+    'H.H.H...A.A',
+    'AAAAA...AAA',
+    'H.H.H....A.',
+    'AAAAA....A.',
+    'H.H.H....A.',
+    'AAAAA....A.',
+    'H.H.H...AAA',
+    'HHHHH...A.A'
+  ],
+  ambosspflaster: [       // Physio 12: Amboss mit Pflaster
+    '.HHHHHHHHHHH',
+    'HHHHAAAAHHH.',
+    '.HHHA..AHHH.',
+    '..HHAAAAHH..',
+    '....HHHH....',
+    '....HHHH....',
+    '...HHHHHH...',
+    '.HHHHHHHHHH.'
+  ],
   stimmgabel: [           // Stimmgeraet 1, Gestimmt: die Stimmgabel schwingt
     'A.H...H.A',
     '..H...H..',
@@ -914,6 +946,7 @@ const MOTIV = {
   'crossover-1': 'kilometer', 'crossover-10': '#radhantel', 'crossover-26': 'boss3',
   comeback: 'metal', rueckweg: 'nachgefasst', reunion: 'stammtisch',
   'gelenkig-1': 'gelenkig', 'gelenkig-4': '#bruecke', 'gelenkig-12': '#spagat',
+  'physio-1': '#gaffa', 'physio-4': '#buende', 'physio-12': '#ambosspflaster',
   'serie-4': 'serie4', 'serie-12': '#kalender', 'serie-26': 'trainingslager', 'serie-52': 'legende',
   'tour-1': 'tourkomplett', 'tour-3': '#tourplakat', 'tour-6': '#tourbus', 'tour-12': '#lorbeer',
   'soundcheck-4': 'soundcheck4', 'soundcheck-12': '#mischpult',
@@ -935,7 +968,7 @@ const EIGENE_FARBE = new Set(['debuet']);
 
 const KATEGORIE = {
   debuet: 'buehne', gigs: 'buehne', jam: 'buehne', unplugged: 'buehne', maxout: 'buehne', zugaben: 'buehne', tight: 'buehne', roadcrew: 'buehne',
-  platten: 'kraft', club: 'kraft', hangar: 'kraft', koerper: 'kraft', gelenkig: 'kraft',
+  platten: 'kraft', club: 'kraft', hangar: 'kraft', koerper: 'kraft', gelenkig: 'kraft', physio: 'kraft',
   km: 'rad', hoehe: 'rad', century: 'rad', doom: 'rad', openair: 'rad', crossover: 'rad',
   comeback: 'comeback', rueckweg: 'comeback', reunion: 'comeback', serie: 'serie',
   tour: 'tour', soundcheck: 'tour', stimm: 'tour',

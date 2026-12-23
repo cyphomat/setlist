@@ -873,16 +873,21 @@ function renderPhysio() {
   box.innerHTML = dran.map(p => {
     const fertig = PH.erledigt(geladeneLogs(), p.id, heute);
     const alles = p.uebungen.every(u => fertig.has(u.name));
-    return `<details class="info physio" data-id="${escHtml(p.id)}">
+    const fragt = physioOffen.has(p.id) && physioOffen.get(p.id).log.date === heute;
+    const schmerz = fragt ? `<p class="tagline">${escHtml(t('physio.schmerzFrage'))}</p>
+      <div class="chips schmerz">${Array.from({ length: PH.SCHMERZ_MAX + 1 }, (_, n) =>
+        `<button type="button" data-n="${n}">${n}</button>`).join('')}</div>` : '';
+    return `<details class="info physio" data-id="${escHtml(p.id)}"${fragt ? ' open' : ''}>
       <summary>${escHtml(t('physio.karte', { was: p.was, n: p.stufe }))}${alles ? ' ✓' : ''}</summary>
       <div class="body">${p.uebungen.map(u => `<label class="zugabe-check"><input type="checkbox" value="${escHtml(u.name)}"${fertig.has(u.name) ? ' checked disabled' : ''}>
         ${escHtml([u.name, u.dosis, u.takt].filter(Boolean).join(' · '))}</label>`).join('')}
       <button type="button" class="btn small physio-los">${escHtml(t('physio.los'))}</button>
-      ${alles ? '' : `<button type="button" class="btn ghost small physio-ab">${escHtml(t('physio.eintragen'))}</button>`}</div>
+      ${alles ? '' : `<button type="button" class="btn ghost small physio-ab">${escHtml(t('physio.eintragen'))}</button>`}${schmerz}</div>
     </details>`;
   }).join('');
   box.querySelectorAll('.physio').forEach(el => {
     el.querySelector('.physio-los').onclick = () => startePhysio(el.dataset.id);
+    el.querySelectorAll('.schmerz button').forEach(b => { b.onclick = () => waehleSchmerz(el.dataset.id, Number(b.dataset.n)); });
     const knopf = el.querySelector('.physio-ab');
     if (knopf) knopf.onclick = () => {
       const uebungen = [...el.querySelectorAll('input:checked:not(:disabled)')].map(i => i.value);
@@ -891,10 +896,32 @@ function renderPhysio() {
   });
 }
 
+/** Frisch gespeicherte Runde je Verletzung, die noch nach dem Schmerz fragen darf. */
+const physioOffen = new Map();
+
+/** Der Schmerzwert wird nachgetragen: die Runde ist vorher schon sicher. */
+async function waehleSchmerz(verletzung, wert) {
+  const offen = physioOffen.get(verletzung);
+  if (!offen || !PH.schmerzOk(wert)) return;
+  physioOffen.delete(verletzung);
+  try {
+    const cur = await S.readFile(offen.path);
+    if (!cur) return;
+    await S.writeFile(offen.path, { ...cur.data, schmerz: wert }, `Physio: Schmerz ${wert}`, cur.sha);
+    offen.log.schmerz = wert;
+    S.cacheLogs(geladeneLogs());
+    banner(t('physio.schmerzDanke'), 'ok');
+  } catch (e) {
+    physioOffen.set(verletzung, offen);
+    banner(t('msg.gefuehlFehler', { msg: e.message }), 'err', 5000);
+  }
+  renderPhysio();
+}
+
 async function tragePhysioEin(verletzung, uebungen) {
   const heute = P.ymd(new Date());
   const plan = PH.heuteDran(config, physio).find(p => p.id === verletzung);
-  const log = { date: heute, type: 'physio', verletzung, uebungen,
+  const log = { date: heute, type: 'physio', verletzung, uebungen, ...(plan ? { stufe: plan.stufe } : {}),
     vollstaendig: PH.rundeVoll(plan, geladeneLogs(), heute, uebungen), finished: new Date().toISOString() };
   const vorher = geladeneLogs();
   alleLogs = vorher.concat([log]);
@@ -903,8 +930,12 @@ async function tragePhysioEin(verletzung, uebungen) {
   S.cache({ state });
   renderHome();
   const neuerPlatz = feierePhysio(vorher, alleLogs, heute);
-  try { await commit(log); if (!neuerPlatz) banner(t('physio.erledigt'), 'ok'); }
-  catch { S.queue(log); banner(t('msg.keinNetz'), '', 6000); }
+  try {
+    const path = await commit(log);
+    physioOffen.set(verletzung, { path, log });
+    renderPhysio();
+    if (!neuerPlatz) banner(t('physio.erledigt'), 'ok');
+  } catch { S.queue(log); banner(t('msg.keinNetz'), '', 6000); }
 }
 
 /** Schliesst diese Runde einen Rang, die Tour oder einen Wochenplatz ab, wird es angesagt. */
@@ -913,9 +944,11 @@ function feierePhysio(vorher, nachher, heute) {
   const rang = M.rang(nachher, fahrten);
   const boss = M.neueBosse(vorher, nachher, config, monat, { fahrtenVorher: fahrten, fahrtenNachher: fahrten });
   const platz = l => M.wochenEinheiten(l, new Date(), state.history || [], fahrten).some(e => e.art === 'physio');
+  const patches = M.neueAufnaeher(vorher, nachher, config, waageFuerMerch(), new Date(),
+    { fahrten, planFuer: planFuerDatum, soundchecks, zusammen });
   const a = ANS.ansage({
     rang: rang.stufe > M.rang(vorher, fahrten).stufe ? t(`merch.r.${rang.id}`) : null,
-    tour: boss.tour ? bossName(monat) : null, aufnaeher: []
+    tour: boss.tour ? bossName(monat) : null, aufnaeher: patches.map(patchName)
   });
   if (a && ANS.istAn()) zeigeAnsage(a);
   const neu = !platz(vorher) && platz(nachher);
@@ -4720,7 +4753,9 @@ function renderListe(logs) {
     }
     if (l.type === 'physio') {
       return `<div class="hist mobility"><div class="d">${escHtml(l.date)} · ${t('hist.physio')}</div>
-        <div class="l">${escHtml((l.uebungen || []).join(' · '))}</div></div>`;
+        <div class="l">${escHtml((l.uebungen || []).join(' · '))}${
+          [l.stufe ? t('physio.zuletztStufe', { n: l.stufe }) : '', PH.schmerzOk(l.schmerz) ? t('physio.zuletztSchmerz', { n: l.schmerz }) : '']
+            .filter(Boolean).map(x => `<br><span style="color:var(--dim)">${escHtml(x)}</span>`).join('')}</div></div>`;
     }
     if (l.type === 'mobility') {
       return `<div class="hist mobility"><div class="d">${escHtml(l.date)} · ${t('hist.mobility')}</div>
@@ -5126,13 +5161,16 @@ function renderHochrechnung(logs) {
 function renderKoerper(logs) {
   const box = $('hist-koerper');
   if (!box) return;
-  const mit = VL.alle(config).filter(v => v.art !== 'strukturell' && VL.reihe(logs, v.id).length);
+  // Strukturelles hat keine Rueckmeldungen, wohl aber Physio-Runden mit Stufe und Schmerz.
+  const mit = VL.alle(config).filter(v => (v.art !== 'strukturell' && VL.reihe(logs, v.id).length)
+    || PH.verlauf(logs, v.id).length);
   if (!mit.length) { box.innerHTML = ''; return; }
 
   const FARBE = { besser: 'var(--gruen)', gleich: 'var(--muted)', schlechter: 'var(--rot)' };
   const zeilen = mit.map(v => {
+    const gefragt = v.art !== 'strukturell' && VL.reihe(logs, v.id).length > 0;
     const wie = VL.lage(logs, v.id);
-    const uf = VL.umfeld(logs, v.id);
+    const uf = gefragt ? VL.umfeld(logs, v.id) : null;
     // Punktband statt Kurve: es sind drei Stufen, keine Messwerte — eine
     // Linie wuerde eine Genauigkeit vortaeuschen, die es nicht gibt.
     const band = wie.reihe.slice(-20).map(pk =>
@@ -5140,13 +5178,14 @@ function renderKoerper(logs) {
     return `<div class="pr">
       <div class="reihe">
         <span class="l">${escHtml(v.was)}</span>
-        <span class="v">${wie.richtung
+        <span class="v">${gefragt && wie.richtung
           ? `<span style="color:${FARBE[wie.richtung]}">${escHtml(t(`inj.trend.${wie.richtung}`))}</span>`
-          : '—'}</span>
+          : gefragt ? '—' : ''}</span>
       </div>
-      <div class="kband">${band}</div>
+      ${gefragt ? `<div class="kband">${band}</div>
       <div class="hoch-text">${escHtml(tn('koerper.punkte', wie.punkte, { seit: wie.seitWann || v.seit || '—' }))}${
-        uf ? ' ' + escHtml(tn('koerper.umfeld', uf.faelle, { faelle: uf.faelle, schnitt: uf.schnitt, tage: uf.tage })) : ''}</div>
+        uf ? ' ' + escHtml(tn('koerper.umfeld', uf.faelle, { faelle: uf.faelle, schnitt: uf.schnitt, tage: uf.tage })) : ''}</div>` : ''}
+      ${physioVerlauf(logs, v.id)}
     </div>`;
   }).join('');
 
@@ -5154,7 +5193,22 @@ function renderKoerper(logs) {
     <h2>${escHtml(t('koerper.h'))}</h2>
     <p class="fine">${escHtml(t('koerper.lead'))}</p>
     ${zeilen}
-    <p class="fine">${escHtml(t('koerper.fine'))}</p>`;
+    ${mit.some(v => v.art !== 'strukturell' && VL.umfeld(logs, v.id)) ? `<p class="fine">${escHtml(t('koerper.fine'))}</p>` : ''}`;
+}
+
+/** Schmerz als Punkte (hoeher = mehr), darunter je Tag die Stufe. Keine Linie, kein Urteil. */
+function physioVerlauf(logs, id) {
+  const tage = PH.verlauf(logs, id).slice(-20);
+  if (!tage.length) return '';
+  const mitSchmerz = tage.filter(x => x.schmerz !== null);
+  const letzte = tage[tage.length - 1];
+  const spalten = tage.map(x => `<span class="ps" title="${escHtml(x.date)}">
+      <span class="ps-feld">${x.schmerz === null ? '' : `<span class="ps-punkt" style="bottom:${x.schmerz * 10}%"></span>`}</span>
+      <span class="ps-stufe">${x.stufe ?? '·'}</span></span>`).join('');
+  const zeile = [t('physio.verlauf'),
+    mitSchmerz.length ? t('physio.zuletztSchmerz', { n: mitSchmerz[mitSchmerz.length - 1].schmerz }) : '',
+    letzte.stufe ? t('physio.zuletztStufe', { n: letzte.stufe }) : ''].filter(Boolean).join(' · ');
+  return `<div class="pverlauf">${spalten}</div><div class="hoch-text">${escHtml(zeile)}</div>`;
 }
 
 /** Kleine Kurve aus `sparkline()`. Die Funktion liefert Pfade, kein SVG. */

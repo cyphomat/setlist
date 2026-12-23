@@ -1000,6 +1000,12 @@ button.raus:active{border-color:var(--rost)}
    Kurve, ohne eine Genauigkeit vorzutaeuschen, die es nicht gibt. */
 .kband{display:flex;gap:3px;flex-wrap:wrap;margin:6px 0 4px}
 .kband .kp{width:10px;height:10px;border-radius:1px;flex:0 0 auto}
+.pverlauf{display:flex;gap:3px;margin:8px 0 4px}
+.pverlauf .ps{flex:0 1 14px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px}
+.pverlauf .ps-feld{position:relative;width:100%;height:44px;border-bottom:1px solid var(--line)}
+.pverlauf .ps-punkt{position:absolute;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:1px;background:var(--akzent)}
+.pverlauf .ps-stufe{font-family:var(--mono);font-size:0.625rem;color:var(--muted)}
+.chips.schmerz button{min-width:2.6em;text-align:center}
 #pers-speichern{margin-top:14px}
 
 /* ── Ort im Kopf ──────────────────────────────────────────── */
