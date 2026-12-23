@@ -16,7 +16,7 @@ import { istPfad as istZusammen, ausDatei as zusammenAusDatei } from './zusammen
 export const FORMAT = 1;
 const LOG = /^(einheiten|log)\/[^/]+\.json$/;
 const SOUNDCHECK = /^soundcheck\/\d{4}-W\d{2}\.json$/;
-const EINZELN = ['config.json', 'stimme.json', 'bibliothek.json'];
+const EINZELN = ['config.json', 'stimme.json', 'bibliothek.json', 'physio.json'];
 
 export const istLog = p => LOG.test(p);
 /** Nur diese Pfade kommen in eine Sicherung und aus ihr heraus. */

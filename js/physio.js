@@ -1,0 +1,101 @@
+// Physio — deine eigenen Uebungen zu einem Eintrag im Injury Report.
+//
+// Wie der Injury Report: keine Diagnose, kein Vorschlag. Was hier steht,
+// hat der Nutzer selbst eingetragen. Die App zeigt die Uebungen der
+// gewaehlten Stufe und merkt sich, was abgehakt wurde.
+//
+// Eigene Datei (physio.json), damit die config unangetastet bleibt:
+//   { plaene: { <verletzungs-id>: { stufe, uebungen: [{ stufe, name, dosis, takt }] } } }
+//
+// Reine Funktionen, kein I/O.
+
+import { aktive } from './verletzung.js';
+
+export const DATEI = 'physio.json';
+export const STUFEN = [1, 2, 3];
+
+const text = v => String(v ?? '').trim();
+const stufe = v => STUFEN.includes(Number(v)) ? Number(v) : 1;
+
+/** Textfeld: eine Uebung je Zeile, "Stufe; Name; Dosis; Takt; Hinweis". Ohne Stufe gilt 1. */
+export function ausText(roh) {
+  return String(roh ?? '').split('\n').map(zeile => {
+    const teile = zeile.split(';').map(text);
+    const s = /^[123]$/.test(teile[0]) ? Number(teile.shift()) : 1;
+    const [name, dosis = '', takt = '', cue = ''] = teile;
+    return name ? { stufe: s, name, dosis, takt, ...(cue ? { cue } : {}) } : null;
+  }).filter(Boolean);
+}
+
+export function alsText(uebungen) {
+  return (Array.isArray(uebungen) ? uebungen : [])
+    .map(u => [stufe(u.stufe), u.name, u.dosis, u.takt, u.cue].map(text).join('; ').replace(/(; )+$/, ''))
+    .join('\n');
+}
+
+/** Aus [{ id, stufe, text }] der Inhalt der physio.json. Ohne Uebungen kein Plan. */
+export function bauePlaene(eintraege) {
+  const plaene = {};
+  for (const e of eintraege || []) {
+    const uebungen = ausText(e.text);
+    if (e.id && uebungen.length) plaene[e.id] = { stufe: stufe(e.stufe), uebungen };
+  }
+  return { plaene };
+}
+
+/** Was heute auf die Karte kommt: je aktiver Verletzung die Uebungen ihrer Stufe. */
+export function heuteDran(config, physio) {
+  const plaene = (physio && physio.plaene) || {};
+  return aktive(config).map(v => {
+    const p = plaene[v.id];
+    const uebungen = p && Array.isArray(p.uebungen) ? p.uebungen.filter(u => stufe(u.stufe) === stufe(p.stufe)) : [];
+    return uebungen.length ? { id: v.id, was: v.was, stufe: stufe(p.stufe), uebungen } : null;
+  }).filter(Boolean);
+}
+
+/** Die heute schon eingetragenen Uebungen zu einer Verletzung. */
+export function erledigt(logs, id, datum) {
+  return new Set((logs || [])
+    .filter(l => l && l.type === 'physio' && l.verletzung === id && l.date === datum)
+    .flatMap(l => Array.isArray(l.uebungen) ? l.uebungen : []));
+}
+
+/** Ist mit diesem Eintrag die Runde voll, also jede Uebung der Karte heute
+ * dabei? Steht im Log, weil sich die Uebungen mit der Stufe aendern und man
+ * es spaeter nicht mehr nachrechnen koennte. */
+export function rundeVoll(plan, logs, datum, neue) {
+  if (!plan || !plan.uebungen.length) return false;
+  const fertig = erledigt(logs, plan.id, datum);
+  (neue || []).forEach(n => fertig.add(n));
+  return plan.uebungen.every(u => fertig.has(u.name));
+}
+
+/* ---------- Der gefuehrte Ablauf, in derselben Form wie mobkurs.js ---------- */
+
+/** Sekunden je Wiederholung: langsam runter, kurz halten, hoch. */
+export const JE_WDH = 4;
+
+/** "3 × 15", "5 x 30 s", "3 × 8–12" → Saetze und Sekunden je Satz. Unlesbar: ein Satz, 45 s. */
+export function dosis(roh) {
+  const m = String(roh ?? '').match(/(\d+)\s*[×x]\s*(?:\d+\s*[–-]\s*)?(\d+)\s*(s\b|sek)?/i);
+  if (!m) return { saetze: 1, sek: 45, halten: true };
+  const halten = !!m[3];
+  return { saetze: Math.min(10, Number(m[1]) || 1), sek: Math.min(300, Number(m[2]) * (halten ? 1 : JE_WDH)) || 45, halten };
+}
+
+export function baueKurs(uebungen = []) {
+  const teile = uebungen.map(u => ({ id: u.name, name: u.name, dosis: u.dosis || '', cue: u.cue || u.dosis || '',
+    warum: u.takt || '', seiten: false, ...dosis(u.dosis) }));
+  const gesamtSekunden = ablauf({ teile }).reduce((s, a) => s + a.sekunden, 0);
+  return { teile, gesamtSekunden, minuten: Math.max(1, Math.round(gesamtSekunden / 60)) };
+}
+
+/** Vor jeder Uebung 10 s zum Umsetzen, zwischen Saetzen 15 s nach kurzem Halten, sonst 60 s. */
+export function ablauf(kurs) {
+  const n = kurs.teile.length;
+  return kurs.teile.flatMap((tl, i) => Array.from({ length: tl.saetze }, (_, k) => {
+    const teil = { ...tl, satz: k + 1 };
+    return [{ art: 'pause', sekunden: k === 0 ? 10 : tl.halten && tl.sek < 60 ? 15 : 60, nr: i + 1, gesamt: n, naechster: { teil, seite: 0 } },
+      { art: 'arbeit', sekunden: tl.sek, nr: i + 1, gesamt: n, teil, seite: 0 }];
+  }).flat());
+}
