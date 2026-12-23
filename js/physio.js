@@ -80,12 +80,12 @@ export function baueKurs(uebungen = []) {
   return { teile, gesamtSekunden, minuten: Math.max(1, Math.round(gesamtSekunden / 60)) };
 }
 
-/** Vor jeder Uebung 10 s zum Umsetzen, zwischen Saetzen 15 s (Halten) oder 30 s (Wiederholungen). */
+/** Vor jeder Uebung 10 s zum Umsetzen, zwischen Saetzen 15 s nach kurzem Halten, sonst 60 s. */
 export function ablauf(kurs) {
   const n = kurs.teile.length;
   return kurs.teile.flatMap((tl, i) => Array.from({ length: tl.saetze }, (_, k) => {
     const teil = { ...tl, satz: k + 1 };
-    return [{ art: 'pause', sekunden: k === 0 ? 10 : tl.halten ? 15 : 30, nr: i + 1, gesamt: n, naechster: { teil, seite: 0 } },
+    return [{ art: 'pause', sekunden: k === 0 ? 10 : tl.halten && tl.sek < 60 ? 15 : 60, nr: i + 1, gesamt: n, naechster: { teil, seite: 0 } },
       { art: 'arbeit', sekunden: tl.sek, nr: i + 1, gesamt: n, teil, seite: 0 }];
   }).flat());
 }

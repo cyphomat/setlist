@@ -22,6 +22,7 @@ eq('Halten', PH.dosis('5 × 30 s'), { saetze: 5, sek: 30, halten: true });
 eq('Wiederholungen mit Spanne', PH.dosis('3 × 8–12'), { saetze: 3, sek: 48, halten: false });
 const kurs = PH.baueKurs([{ name: 'Halten', dosis: '2 x 30 s', cue: 'ruhig' }]);
 eq('Ablauf', PH.ablauf(kurs).map(a => a.sekunden), [10, 30, 15, 30]);
+eq('lange Saetze: eine Minute Pause', PH.ablauf(PH.baueKurs([{ name: 'Band', dosis: '2 × 90 s' }])).map(a => a.sekunden), [10, 90, 60, 90]);
 eq('Dauer', kurs.gesamtSekunden, 85);
 
 print(`\nGesamt: ${pass} bestanden, ${fail} fehlgeschlagen`);
