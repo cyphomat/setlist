@@ -10,6 +10,11 @@ sonst merkt die installierte App nichts von einer neuen Fassung.
 
 ---
 
+## 2026-12-24.1
+
+- **Offline-Speicher:** Ein Update räumt nur noch die eigenen Caches auf. Bisher löschte es auch die anderer Apps unter derselben Adresse, etwa Riffforge.
+- Die Versionsabfrage und Fehlerseiten landen nicht mehr im Cache.
+
 ## 2026-12-23.3
 
 - **Physio-Verlauf.** Nach einer Runde fragt die Karte freiwillig nach dem Schmerz (0 bis 10). Auf der Tour steht je Verletzung der Verlauf: oben Schmerz, unten die Stufe. Die Historie zeigt beides mit an.

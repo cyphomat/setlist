@@ -95,3 +95,10 @@ export function quelltext(host, pfad = '/') {
 
 /** Die Lizenzdatei neben dem Quelltext. */
 export const lizenz = (host, pfad) => `${quelltext(host, pfad)}/blob/main/LICENSE`;
+
+/**
+ * Ob ein Cache von Setlist stammt. Alle Apps unter derselben Herkunft teilen sich
+ * den Cache-Speicher; fremde bleiben liegen. 'lifty-' ist der alte Name.
+ * sw.js ist kein Modul und fuehrt dieselbe Regel selbst (tests/sw.test.js vergleicht).
+ */
+export const eigenerCache = name => /^(setlist|lifty)-/.test(String(name));
