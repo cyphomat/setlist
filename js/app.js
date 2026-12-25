@@ -2625,7 +2625,7 @@ async function leereCaches() {
   try {
     if (window.caches) {
       const ks = await caches.keys();
-      await Promise.all(ks.map(k => caches.delete(k)));
+      await Promise.all(ks.filter(A.eigenerCache).map(k => caches.delete(k)));
     }
     if (navigator.serviceWorker) {
       const rs = await navigator.serviceWorker.getRegistrations();
